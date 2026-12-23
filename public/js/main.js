@@ -181,6 +181,17 @@ function syncBrandAndChrome() {
   }
 }
 
+function syncOverlayInertState() {
+  const appShell = document.getElementById('app-shell');
+  const lockOverlay = document.getElementById('lock-overlay');
+  const setupOverlay = document.getElementById('setup-overlay');
+  if (!appShell) return;
+  const blocked = Boolean(
+    (lockOverlay && !lockOverlay.hidden) || (setupOverlay && !setupOverlay.hidden)
+  );
+  appShell.inert = blocked;
+}
+
 function updateLockUI() {
   const overlay = document.getElementById('lock-overlay');
   const lockBtn = document.getElementById('btn-lock');
@@ -199,6 +210,8 @@ function updateLockUI() {
     }
   }
 
+  syncOverlayInertState();
+
   if (lockBtn) {
     lockBtn.hidden = !pinEnabled;
   }
@@ -207,7 +220,9 @@ function updateLockUI() {
 function switchView(viewName) {
   state.activeView = viewName;
   document.querySelectorAll('.nav-tab').forEach((tab) => {
-    tab.setAttribute('aria-selected', String(tab.dataset.view === viewName));
+    const isActive = tab.dataset.view === viewName;
+    tab.setAttribute('aria-selected', String(isActive));
+    tab.setAttribute('tabindex', isActive ? '0' : '-1');
   });
   document.querySelectorAll('.view-section').forEach((sec) => {
     sec.hidden = sec.id !== `view-${viewName}`;
@@ -941,8 +956,10 @@ function wireEvents() {
 
     document.querySelectorAll('[data-setup-step-btn]').forEach((btn) => {
       const s = Number(btn.dataset.setupStepBtn);
-      btn.classList.toggle('is-active', s === setupDraft.step);
+      const active = s === setupDraft.step;
+      btn.classList.toggle('is-active', active);
       btn.classList.toggle('is-done', s < setupDraft.step);
+      btn.setAttribute('aria-selected', String(active));
     });
 
     backBtn.disabled = setupDraft.step === 1;
@@ -958,6 +975,7 @@ function wireEvents() {
               class: 'input',
               type: 'text',
               value: mName,
+              'aria-label': `Household member ${idx + 1} name`,
               placeholder: `Person ${idx + 1} name`,
               onInput: (e) => {
                 setupDraft.members[idx] = e.target.value;
@@ -968,6 +986,7 @@ function wireEvents() {
                   type: 'button',
                   class: 'btn btn-ghost btn-sm',
                   text: 'Remove',
+                  'aria-label': `Remove household member ${idx + 1}`,
                   onClick: () => {
                     setupDraft.members.splice(idx, 1);
                     renderSetupStep();
@@ -982,8 +1001,9 @@ function wireEvents() {
         el('div', { class: 'stack-md' }, [
           el('div', { class: 'grid-2' }, [
             el('div', { class: 'field' }, [
-              el('label', { class: 'field-label', text: 'Household Name' }),
+              el('label', { class: 'field-label', for: 'setup-household-name', text: 'Household Name' }),
               el('input', {
+                id: 'setup-household-name',
                 class: 'input',
                 type: 'text',
                 value: setupDraft.householdName,
@@ -994,10 +1014,11 @@ function wireEvents() {
               }),
             ]),
             el('div', { class: 'field' }, [
-              el('label', { class: 'field-label', text: 'Currency' }),
+              el('label', { class: 'field-label', for: 'setup-currency', text: 'Currency' }),
               el(
                 'select',
                 {
+                  id: 'setup-currency',
                   class: 'select',
                   onChange: (e) => {
                     setupDraft.currency = e.target.value;
@@ -1050,8 +1071,9 @@ function wireEvents() {
             ]),
             setupDraft.pinEnabled
               ? el('div', { class: 'field' }, [
-                  el('label', { class: 'field-label', text: 'Choose PIN (4+ digits)' }),
+                  el('label', { class: 'field-label', for: 'setup-pin', text: 'Choose PIN (4+ digits)' }),
                   el('input', {
+                    id: 'setup-pin',
                     class: 'input',
                     type: 'password',
                     inputmode: 'numeric',
@@ -1073,8 +1095,9 @@ function wireEvents() {
     if (setupDraft.step === 2) {
       const numField = (label, key, step = '1') =>
         el('div', { class: 'field' }, [
-          el('label', { class: 'field-label', text: label }),
+          el('label', { class: 'field-label', for: `setup-${key}`, text: label }),
           el('input', {
+            id: `setup-${key}`,
             class: 'input num',
             type: 'number',
             step,
@@ -1149,6 +1172,7 @@ function wireEvents() {
                 class: 'input',
                 type: 'text',
                 value: acc.name,
+                'aria-label': `Account ${idx + 1} name`,
                 placeholder: 'Account name (e.g. Pension)',
                 onInput: (e) => {
                   acc.name = e.target.value;
@@ -1158,6 +1182,7 @@ function wireEvents() {
                 'select',
                 {
                   class: 'select',
+                  'aria-label': `Account ${idx + 1} category`,
                   onChange: (e) => {
                     acc.category = e.target.value;
                   },
@@ -1177,6 +1202,7 @@ function wireEvents() {
                 'select',
                 {
                   class: 'select',
+                  'aria-label': `Account ${idx + 1} owner`,
                   onChange: (e) => {
                     acc.ownerIdx = Number(e.target.value);
                   },
@@ -1193,6 +1219,7 @@ function wireEvents() {
                 min: '0',
                 step: '100',
                 value: String(acc.balance),
+                'aria-label': `Account ${idx + 1} starting balance`,
                 placeholder: 'Balance',
                 onInput: (e) => {
                   acc.balance = Math.max(0, toNumber(e.target.value, 0));
@@ -1203,6 +1230,7 @@ function wireEvents() {
                 class: 'btn btn-ghost btn-sm',
                 text: '×',
                 title: 'Remove account',
+                'aria-label': `Remove account ${idx + 1}`,
                 onClick: () => {
                   setupDraft.accounts.splice(idx, 1);
                   renderSetupStep();
@@ -1262,6 +1290,7 @@ function wireEvents() {
                       class: 'input',
                       type: 'text',
                       value: prop.name,
+                      'aria-label': `Property ${idx + 1} name`,
                       placeholder: 'Property name',
                       onInput: (e) => {
                         prop.name = e.target.value;
@@ -1271,6 +1300,7 @@ function wireEvents() {
                       'select',
                       {
                         class: 'select',
+                        'aria-label': `Property ${idx + 1} owner`,
                         onChange: (e) => {
                           prop.ownerIdx = Number(e.target.value);
                         },
@@ -1287,6 +1317,7 @@ function wireEvents() {
                       min: '0',
                       step: '1000',
                       value: String(prop.marketValue),
+                      'aria-label': `Property ${idx + 1} market value`,
                       placeholder: 'Value',
                       onInput: (e) => {
                         prop.marketValue = Math.max(0, toNumber(e.target.value, 0));
@@ -1298,6 +1329,7 @@ function wireEvents() {
                       min: '0',
                       step: '1000',
                       value: String(prop.mortgageBalance),
+                      'aria-label': `Property ${idx + 1} mortgage balance`,
                       placeholder: 'Mortgage',
                       onInput: (e) => {
                         prop.mortgageBalance = Math.max(0, toNumber(e.target.value, 0));
@@ -1308,6 +1340,7 @@ function wireEvents() {
                       class: 'btn btn-ghost btn-sm',
                       text: '×',
                       title: 'Remove property',
+                      'aria-label': `Remove property ${idx + 1}`,
                       onClick: () => {
                         setupDraft.properties.splice(idx, 1);
                         renderSetupStep();
@@ -1328,11 +1361,16 @@ function wireEvents() {
 
   function openSetupWizard() {
     const overlay = document.getElementById('setup-overlay');
+    const lockOverlay = document.getElementById('lock-overlay');
     if (!overlay) return;
+    if (lockOverlay) lockOverlay.hidden = true;
     setupDraft.step = 1;
     overlay.hidden = false;
     document.body.classList.add('is-locked');
+    syncOverlayInertState();
     renderSetupStep();
+    const titleEl = document.getElementById('setup-title');
+    if (titleEl) setTimeout(() => titleEl.focus(), 40);
   }
 
   async function loadDemoHousehold() {
@@ -1484,9 +1522,26 @@ function wireEvents() {
   // Expose helper for init()
   window.__openSetupWizard = openSetupWizard;
 
-  // Navigation tabs
-  document.querySelectorAll('.nav-tab').forEach((tab) => {
+  // Navigation tabs (click + WAI-ARIA keyboard navigation: ArrowLeft/ArrowRight/Home/End)
+  const navTabs = Array.from(document.querySelectorAll('.nav-tab'));
+  navTabs.forEach((tab) => {
     tab.addEventListener('click', () => switchView(tab.dataset.view));
+    tab.addEventListener('keydown', (e) => {
+      const visibleTabs = navTabs.filter((t) => !t.hidden);
+      const currentIdx = visibleTabs.indexOf(tab);
+      if (currentIdx === -1) return;
+      let nextIdx = null;
+      if (e.key === 'ArrowRight') nextIdx = (currentIdx + 1) % visibleTabs.length;
+      else if (e.key === 'ArrowLeft') nextIdx = (currentIdx - 1 + visibleTabs.length) % visibleTabs.length;
+      else if (e.key === 'Home') nextIdx = 0;
+      else if (e.key === 'End') nextIdx = visibleTabs.length - 1;
+      if (nextIdx !== null) {
+        e.preventDefault();
+        const nextTab = visibleTabs[nextIdx];
+        switchView(nextTab.dataset.view);
+        nextTab.focus();
+      }
+    });
   });
 
   // Header actions

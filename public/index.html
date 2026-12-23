@@ -23,7 +23,7 @@
       <div class="flex-between" style="flex-wrap: wrap; gap: 0.75rem;">
         <div>
           <div class="eyebrow">One-Time Setup</div>
-          <h1 id="setup-title" class="serif-heading" style="font-size: 1.65rem;">Set up your Net Wealth Dashboard</h1>
+          <h1 id="setup-title" class="serif-heading" tabindex="-1" style="font-size: 1.65rem;">Set up your Net Wealth Dashboard</h1>
           <p class="secondary" style="font-size: 0.86rem; margin-top: 0.2rem;">
             Everything stays locally on your computer in <code>data/wealth-data.json</code>. You can change any of this later in Settings.
           </p>
@@ -32,13 +32,13 @@
       </div>
 
       <div class="setup-stepper" role="tablist" aria-label="Setup steps">
-        <button type="button" class="setup-step-pill is-active" data-setup-step-btn="1">1. Household</button>
-        <button type="button" class="setup-step-pill" data-setup-step-btn="2">2. Retirement</button>
-        <button type="button" class="setup-step-pill" data-setup-step-btn="3">3. Accounts</button>
-        <button type="button" class="setup-step-pill" data-setup-step-btn="4">4. Properties</button>
+        <button type="button" class="setup-step-pill is-active" role="tab" aria-selected="true" aria-controls="setup-step-body" data-setup-step-btn="1">1. Household</button>
+        <button type="button" class="setup-step-pill" role="tab" aria-selected="false" aria-controls="setup-step-body" data-setup-step-btn="2">2. Retirement</button>
+        <button type="button" class="setup-step-pill" role="tab" aria-selected="false" aria-controls="setup-step-body" data-setup-step-btn="3">3. Accounts</button>
+        <button type="button" class="setup-step-pill" role="tab" aria-selected="false" aria-controls="setup-step-body" data-setup-step-btn="4">4. Properties</button>
       </div>
 
-      <div id="setup-step-body" class="stack-md"></div>
+      <div id="setup-step-body" class="stack-md" role="tabpanel"></div>
 
       <div class="setup-footer">
         <button type="button" id="btn-setup-back" class="btn btn-ghost">Back</button>
@@ -53,7 +53,7 @@
   <!-- PIN VAULT LOCK OVERLAY -->
   <div id="lock-overlay" class="lock-overlay" role="dialog" aria-modal="true" aria-labelledby="lock-title">
     <div id="lock-card" class="lock-card">
-      <div id="lock-monogram" class="monogram" style="margin: 0 auto 1rem; width: 48px; height: 48px; font-size: 1.1rem;">NW</div>
+      <div id="lock-monogram" class="monogram" aria-hidden="true" style="margin: 0 auto 1rem; width: 48px; height: 48px; font-size: 1.1rem;">NW</div>
       <h1 id="lock-title" class="serif-heading" style="font-size: 1.55rem;">Private Wealth Vault</h1>
       <p id="lock-subtitle" class="secondary" style="font-size: 0.88rem; margin-top: 0.35rem;">
         Enter your 4-digit PIN to view your household wealth.
@@ -73,14 +73,15 @@
           Unlock Vault
         </button>
       </form>
-      <p id="pin-unlock-error" class="text-danger" style="font-size: 0.82rem; font-weight: 600; margin-top: 0.75rem;" hidden>
+      <p id="pin-unlock-error" class="text-danger" role="alert" aria-live="assertive" style="font-size: 0.82rem; font-weight: 600; margin-top: 0.75rem;" hidden>
         Incorrect PIN. Please try again.
       </p>
     </div>
   </div>
 
   <!-- MAIN APPLICATION SHELL -->
-  <div class="app-shell">
+  <div id="app-shell" class="app-shell">
+    <a href="#main-content" class="skip-link">Skip to main content</a>
     <header class="site-header">
       <div class="header-inner">
         <div class="brand-lockup">
@@ -92,16 +93,16 @@
         </div>
 
         <nav class="nav-tabs" role="tablist" aria-label="Dashboard sections">
-          <button type="button" class="nav-tab" role="tab" data-view="overview" aria-selected="true">Overview</button>
-          <button type="button" class="nav-tab" role="tab" data-view="portfolios" aria-selected="false">Portfolios</button>
-          <button type="button" class="nav-tab" role="tab" data-view="properties" aria-selected="false">Properties</button>
-          <button type="button" class="nav-tab" role="tab" data-view="debts" aria-selected="false">Debts</button>
-          <button type="button" id="nav-tab-planner" class="nav-tab" role="tab" data-view="planner" aria-selected="false">Planner</button>
-          <button type="button" class="nav-tab" role="tab" data-view="history" aria-selected="false">History</button>
+          <button type="button" id="tab-overview" class="nav-tab" role="tab" data-view="overview" aria-controls="view-overview" aria-selected="true" tabindex="0">Overview</button>
+          <button type="button" id="tab-portfolios" class="nav-tab" role="tab" data-view="portfolios" aria-controls="view-portfolios" aria-selected="false" tabindex="-1">Portfolios</button>
+          <button type="button" id="tab-properties" class="nav-tab" role="tab" data-view="properties" aria-controls="view-properties" aria-selected="false" tabindex="-1">Properties</button>
+          <button type="button" id="tab-debts" class="nav-tab" role="tab" data-view="debts" aria-controls="view-debts" aria-selected="false" tabindex="-1">Debts</button>
+          <button type="button" id="nav-tab-planner" class="nav-tab" role="tab" data-view="planner" aria-controls="view-planner" aria-selected="false" tabindex="-1">Planner</button>
+          <button type="button" id="tab-history" class="nav-tab" role="tab" data-view="history" aria-controls="view-history" aria-selected="false" tabindex="-1">History</button>
         </nav>
 
         <div class="header-actions">
-          <div id="save-pill" class="save-pill" data-state="saved" title="Local JSON storage status">
+          <div id="save-pill" class="save-pill" role="status" aria-live="polite" aria-atomic="true" data-state="saved" title="Local JSON storage status">
             <span class="save-dot" aria-hidden="true"></span>
             <span id="save-pill-text">Saved locally</span>
           </div>
@@ -124,13 +125,13 @@
       </div>
     </header>
 
-    <main class="main-container">
-      <section id="view-overview" class="view-section" aria-label="Overview"></section>
-      <section id="view-portfolios" class="view-section" aria-label="Portfolios" hidden></section>
-      <section id="view-properties" class="view-section" aria-label="Properties" hidden></section>
-      <section id="view-debts" class="view-section" aria-label="Debts" hidden></section>
-      <section id="view-planner" class="view-section" aria-label="Retirement Planner" hidden></section>
-      <section id="view-history" class="view-section" aria-label="History" hidden></section>
+    <main id="main-content" class="main-container" tabindex="-1">
+      <section id="view-overview" class="view-section" role="tabpanel" aria-labelledby="tab-overview"></section>
+      <section id="view-portfolios" class="view-section" role="tabpanel" aria-labelledby="tab-portfolios" hidden></section>
+      <section id="view-properties" class="view-section" role="tabpanel" aria-labelledby="tab-properties" hidden></section>
+      <section id="view-debts" class="view-section" role="tabpanel" aria-labelledby="tab-debts" hidden></section>
+      <section id="view-planner" class="view-section" role="tabpanel" aria-labelledby="nav-tab-planner" hidden></section>
+      <section id="view-history" class="view-section" role="tabpanel" aria-labelledby="tab-history" hidden></section>
     </main>
   </div>
 
