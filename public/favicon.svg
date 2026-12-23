@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#17614E" />
+      <stop offset="100%" stop-color="#0D3B2F" />
+    </linearGradient>
+  </defs>
+
+  <!-- Heritage emerald squircle background -->
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#bgGrad)" />
+
+  <!-- Subtle antique brass inner frame -->
+  <rect x="38" y="38" width="436" height="436" rx="88" fill="none" stroke="#D8A860" stroke-opacity="0.45" stroke-width="6" />
+
+  <!-- Editorial NW monogram -->
+  <text
+    x="256"
+    y="296"
+    text-anchor="middle"
+    font-family="Georgia, 'Times New Roman', serif"
+    font-weight="700"
+    font-size="184"
+    letter-spacing="-4"
+    fill="#F6F4EF"
+  >N<tspan fill="#E2B76E">W</tspan></text>
+
+  <!-- Brass accent rule underneath -->
+  <rect x="148" y="346" width="216" height="12" rx="6" fill="#E2B76E" />
+</svg>

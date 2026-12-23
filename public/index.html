@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Net Wealth Dashboard</title>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="mask-icon" href="/safari-pinned-tab.svg" color="#145343">
+  <link rel="manifest" href="/site.webmanifest">
+  <meta name="theme-color" content="#145343">
+  <meta name="apple-mobile-web-app-title" content="Wealth">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body class="is-locked">
+
+  <!-- FIRST-TIME SETUP WIZARD OVERLAY -->
+  <div id="setup-overlay" class="lock-overlay" role="dialog" aria-modal="true" aria-labelledby="setup-title" hidden>
+    <div class="setup-card">
+      <div class="flex-between" style="flex-wrap: wrap; gap: 0.75rem;">
+        <div>
+          <div class="eyebrow">One-Time Setup</div>
+          <h1 id="setup-title" class="serif-heading" style="font-size: 1.65rem;">Set up your Net Wealth Dashboard</h1>
+          <p class="secondary" style="font-size: 0.86rem; margin-top: 0.2rem;">
+            Everything stays locally on your computer in <code>data/wealth-data.json</code>. You can change any of this later in Settings.
+          </p>
+        </div>
+        <button type="button" id="btn-setup-demo" class="btn btn-secondary btn-sm">Try with Demo Data</button>
+      </div>
+
+      <div class="setup-stepper" role="tablist" aria-label="Setup steps">
+        <button type="button" class="setup-step-pill is-active" data-setup-step-btn="1">1. Household</button>
+        <button type="button" class="setup-step-pill" data-setup-step-btn="2">2. Retirement</button>
+        <button type="button" class="setup-step-pill" data-setup-step-btn="3">3. Accounts</button>
+        <button type="button" class="setup-step-pill" data-setup-step-btn="4">4. Properties</button>
+      </div>
+
+      <div id="setup-step-body" class="stack-md"></div>
+
+      <div class="setup-footer">
+        <button type="button" id="btn-setup-back" class="btn btn-ghost">Back</button>
+        <div class="flex-row" style="gap: 0.5rem;">
+          <button type="button" id="btn-setup-next" class="btn btn-primary">Next Step</button>
+          <button type="button" id="btn-setup-finish" class="btn btn-primary" hidden>Finish Setup &amp; Open Dashboard</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PIN VAULT LOCK OVERLAY -->
+  <div id="lock-overlay" class="lock-overlay" role="dialog" aria-modal="true" aria-labelledby="lock-title">
+    <div id="lock-card" class="lock-card">
+      <div id="lock-monogram" class="monogram" style="margin: 0 auto 1rem; width: 48px; height: 48px; font-size: 1.1rem;">NW</div>
+      <h1 id="lock-title" class="serif-heading" style="font-size: 1.55rem;">Private Wealth Vault</h1>
+      <p id="lock-subtitle" class="secondary" style="font-size: 0.88rem; margin-top: 0.35rem;">
+        Enter your 4-digit PIN to view your household wealth.
+      </p>
+      <form id="pin-unlock-form" autocomplete="off">
+        <label for="pin-unlock-input" class="sr-only">PIN</label>
+        <input
+          id="pin-unlock-input"
+          class="pin-input"
+          type="password"
+          inputmode="numeric"
+          maxlength="8"
+          placeholder="••••"
+          autofocus
+        >
+        <button type="submit" class="btn btn-primary" style="width: 100%; padding: 0.72rem 1rem;">
+          Unlock Vault
+        </button>
+      </form>
+      <p id="pin-unlock-error" class="text-danger" style="font-size: 0.82rem; font-weight: 600; margin-top: 0.75rem;" hidden>
+        Incorrect PIN. Please try again.
+      </p>
+    </div>
+  </div>
+
+  <!-- MAIN APPLICATION SHELL -->
+  <div class="app-shell">
+    <header class="site-header">
+      <div class="header-inner">
+        <div class="brand-lockup">
+          <div id="brand-monogram" class="monogram" aria-hidden="true">NW</div>
+          <div>
+            <div id="brand-title" class="brand-title">Net Wealth Dashboard</div>
+            <div id="brand-subtitle" class="brand-subtitle">Household Savings &amp; Retirement</div>
+          </div>
+        </div>
+
+        <nav class="nav-tabs" role="tablist" aria-label="Dashboard sections">
+          <button type="button" class="nav-tab" role="tab" data-view="overview" aria-selected="true">Overview</button>
+          <button type="button" class="nav-tab" role="tab" data-view="portfolios" aria-selected="false">Portfolios</button>
+          <button type="button" class="nav-tab" role="tab" data-view="properties" aria-selected="false">Properties</button>
+          <button type="button" class="nav-tab" role="tab" data-view="debts" aria-selected="false">Debts</button>
+          <button type="button" id="nav-tab-planner" class="nav-tab" role="tab" data-view="planner" aria-selected="false">Planner</button>
+          <button type="button" class="nav-tab" role="tab" data-view="history" aria-selected="false">History</button>
+        </nav>
+
+        <div class="header-actions">
+          <div id="save-pill" class="save-pill" data-state="saved" title="Local JSON storage status">
+            <span class="save-dot" aria-hidden="true"></span>
+            <span id="save-pill-text">Saved locally</span>
+          </div>
+          <button type="button" id="btn-record-snapshot" class="btn btn-primary btn-sm">
+            + Snapshot
+          </button>
+          <button type="button" id="btn-privacy-toggle" class="btn btn-ghost btn-sm" aria-pressed="false" title="Blur monetary figures (Shortcut: P)">
+            Hide £
+          </button>
+          <button type="button" id="btn-theme-toggle" class="btn btn-ghost btn-sm" aria-pressed="false" title="Toggle Light / Dark theme">
+            Dark
+          </button>
+          <button type="button" id="btn-settings" class="btn btn-ghost btn-sm" title="Import CSV, Backups, and PIN Settings">
+            Settings
+          </button>
+          <button type="button" id="btn-lock" class="btn btn-secondary btn-sm" title="Lock dashboard">
+            Lock
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-container">
+      <section id="view-overview" class="view-section" aria-label="Overview"></section>
+      <section id="view-portfolios" class="view-section" aria-label="Portfolios" hidden></section>
+      <section id="view-properties" class="view-section" aria-label="Properties" hidden></section>
+      <section id="view-debts" class="view-section" aria-label="Debts" hidden></section>
+      <section id="view-planner" class="view-section" aria-label="Retirement Planner" hidden></section>
+      <section id="view-history" class="view-section" aria-label="History" hidden></section>
+    </main>
+  </div>
+
+  <!-- MODAL: ADD / EDIT ACCOUNT -->
+  <dialog id="dialog-account" class="modal" aria-labelledby="dialog-account-title">
+    <form id="form-account" method="dialog">
+      <div class="modal-header">
+        <div>
+          <h2 id="dialog-account-title" class="card-title">Add Account</h2>
+          <p class="card-subtitle">Savings, pension, ISA, or investment account</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-dialog="dialog-account">Close</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="acc-id">
+        <div class="grid-2">
+          <div class="field">
+            <label class="field-label" for="acc-name">Account Name</label>
+            <input id="acc-name" class="input" type="text" required placeholder="e.g. Vanguard SIPP">
+          </div>
+          <div class="field">
+            <label class="field-label" for="acc-provider">Provider / Institution</label>
+            <input id="acc-provider" class="input" type="text" placeholder="e.g. Vanguard, Monzo">
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label class="field-label" for="acc-owner">Owner</label>
+            <select id="acc-owner" class="select">
+              <option value="member_1">Alex</option>
+              <option value="member_2">Jordan</option>
+              <option value="joint">Joint</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="acc-category">Wealth Bucket</label>
+            <select id="acc-category" class="select">
+              <option value="pension">Pension (Locked until retirement)</option>
+              <option value="isa">ISA (Tax-Free)</option>
+              <option value="gia">General Investment (GIA)</option>
+              <option value="cash">Cash &amp; Savings</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label" for="acc-mode">Valuation Method</label>
+          <select id="acc-mode" class="select">
+            <option value="balance">Direct Balance (£)</option>
+            <option value="shares">Shares × Share Price</option>
+          </select>
+        </div>
+        <div id="acc-balance-group" class="field">
+          <label class="field-label" for="acc-balance">Current Balance (£)</label>
+          <input id="acc-balance" class="input input-money" type="number" step="0.01" min="0" value="0">
+        </div>
+        <div id="acc-shares-group" class="grid-3" hidden>
+          <div class="field">
+            <label class="field-label" for="acc-shares">Number of Shares</label>
+            <input id="acc-shares" class="input input-money" type="number" step="any" min="0" value="0">
+          </div>
+          <div class="field">
+            <label class="field-label" for="acc-share-price">Share Price</label>
+            <input id="acc-share-price" class="input input-money" type="number" step="0.01" min="0" value="0">
+          </div>
+          <div class="field">
+            <label class="field-label" for="acc-price-unit">Price Unit</label>
+            <select id="acc-price-unit" class="select">
+              <option value="pence">Pence (GBX)</option>
+              <option value="GBP">Pounds (£)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label" for="acc-notes">Notes (Optional)</label>
+          <input id="acc-notes" class="input" type="text" placeholder="e.g. Employer workplace scheme">
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content: space-between;">
+        <div class="flex-row">
+          <button type="button" id="btn-acc-archive" class="btn btn-ghost btn-sm" hidden>Archive</button>
+          <button type="button" id="btn-acc-delete" class="btn btn-danger btn-sm" hidden>Delete</button>
+        </div>
+        <div class="flex-row">
+          <button type="button" class="btn btn-secondary" data-close-dialog="dialog-account">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Account</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL: ADD / EDIT PROPERTY -->
+  <dialog id="dialog-property" class="modal" aria-labelledby="dialog-property-title">
+    <form id="form-property" method="dialog">
+      <div class="modal-header">
+        <div>
+          <h2 id="dialog-property-title" class="card-title">Add Property</h2>
+          <p class="card-subtitle">Track estimated market value and outstanding mortgage</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-dialog="dialog-property">Close</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="prop-id">
+        <div class="grid-2">
+          <div class="field">
+            <label class="field-label" for="prop-name">Property Name</label>
+            <input id="prop-name" class="input" type="text" required placeholder="e.g. Primary Residence">
+          </div>
+          <div class="field">
+            <label class="field-label" for="prop-owner">Ownership</label>
+            <select id="prop-owner" class="select">
+              <option value="joint">Joint</option>
+              <option value="member_1">Alex</option>
+              <option value="member_2">Jordan</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-3">
+          <div class="field">
+            <label class="field-label" for="prop-value">Market Value (£)</label>
+            <input id="prop-value" class="input input-money" type="number" step="100" min="0" value="0">
+          </div>
+          <div class="field">
+            <label class="field-label" for="prop-mortgage">Mortgage (£)</label>
+            <input id="prop-mortgage" class="input input-money" type="number" step="100" min="0" value="0">
+          </div>
+          <div class="field">
+            <label class="field-label" for="prop-rate">Mortgage Rate (%)</label>
+            <input id="prop-rate" class="input input-money" type="number" step="0.01" min="0" max="25" placeholder="Optional">
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label" for="prop-notes">Notes (Optional)</label>
+          <input id="prop-notes" class="input" type="text" placeholder="e.g. Fixed until Oct 2028">
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content: space-between;">
+        <div class="flex-row">
+          <button type="button" id="btn-prop-archive" class="btn btn-ghost btn-sm" hidden>Archive</button>
+          <button type="button" id="btn-prop-delete" class="btn btn-danger btn-sm" hidden>Delete</button>
+        </div>
+        <div class="flex-row">
+          <button type="button" class="btn btn-secondary" data-close-dialog="dialog-property">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Property</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL: ADD / EDIT DEBT -->
+  <dialog id="dialog-debt" class="modal" aria-labelledby="dialog-debt-title">
+    <form id="form-debt" method="dialog">
+      <div class="modal-header">
+        <div>
+          <h2 id="dialog-debt-title" class="card-title">Add Credit Card or Debt</h2>
+          <p class="card-subtitle">Track outstanding balance, APR %, and indicative interest cost</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-dialog="dialog-debt">Close</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="debt-id">
+        <div id="debt-modal-preview" class="debt-interest-callout"></div>
+        <div class="grid-2">
+          <div class="field">
+            <label class="field-label" for="debt-name">Card / Loan Name</label>
+            <input id="debt-name" class="input" type="text" required placeholder="e.g. Everyday Credit Card">
+          </div>
+          <div class="field">
+            <label class="field-label" for="debt-provider">Provider / Lender</label>
+            <input id="debt-provider" class="input" type="text" placeholder="e.g. Example Bank, Credit Union">
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label class="field-label" for="debt-owner">Owner</label>
+            <select id="debt-owner" class="select">
+              <option value="member_1">Alex</option>
+              <option value="member_2">Jordan</option>
+              <option value="joint">Joint</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="debt-type">Debt Type</label>
+            <select id="debt-type" class="select">
+              <option value="credit_card">Credit Card</option>
+              <option value="personal_loan">Personal Loan</option>
+              <option value="car_finance">Car Finance</option>
+              <option value="overdraft">Overdraft</option>
+              <option value="bnpl">Buy Now Pay Later</option>
+              <option value="other">Other Debt</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label class="field-label" for="debt-balance">Outstanding Amount (£)</label>
+            <input id="debt-balance" class="input input-money" type="number" step="1" min="0" value="0" required>
+          </div>
+          <div class="field">
+            <label class="field-label" for="debt-apr">APR (%)</label>
+            <input id="debt-apr" class="input input-money" type="number" step="0.1" min="0" max="200" value="0" required>
+          </div>
+        </div>
+        <div class="grid-3">
+          <div class="field">
+            <label class="field-label" for="debt-limit">Credit Limit (£)</label>
+            <input id="debt-limit" class="input input-money" type="number" step="100" min="0" placeholder="Optional">
+          </div>
+          <div class="field">
+            <label class="field-label" for="debt-monthly-payment">Monthly Payment (£)</label>
+            <input id="debt-monthly-payment" class="input input-money" type="number" step="1" min="0" placeholder="Optional">
+          </div>
+          <div class="field">
+            <label class="field-label" for="debt-promo-end">0% Promo End Date</label>
+            <input id="debt-promo-end" class="input" type="date">
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label" for="debt-notes">Notes (Optional)</label>
+          <input id="debt-notes" class="input" type="text" placeholder="e.g. 0% balance transfer until Oct 2027">
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content: space-between;">
+        <div class="flex-row">
+          <button type="button" id="btn-debt-archive" class="btn btn-ghost btn-sm" hidden>Archive</button>
+          <button type="button" id="btn-debt-delete" class="btn btn-danger btn-sm" hidden>Delete</button>
+        </div>
+        <div class="flex-row">
+          <button type="button" class="btn btn-secondary" data-close-dialog="dialog-debt">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Debt</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL: RECORD SNAPSHOT -->
+  <dialog id="dialog-snapshot" class="modal" aria-labelledby="dialog-snapshot-title">
+    <form id="form-snapshot" method="dialog">
+      <div class="modal-header">
+        <div>
+          <h2 id="dialog-snapshot-title" class="card-title">Record Wealth Snapshot</h2>
+          <p class="card-subtitle">Capture today's balances in your permanent timeline</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-dialog="dialog-snapshot">Close</button>
+      </div>
+      <div class="modal-body">
+        <div id="snapshot-preview-box" class="mini-stat"></div>
+        <div class="grid-2">
+          <div class="field">
+            <label class="field-label" for="snap-date">Snapshot Date</label>
+            <input id="snap-date" class="input" type="date" required>
+          </div>
+          <div class="field">
+            <label class="field-label" for="snap-note">Check-In Note (Optional)</label>
+            <input id="snap-note" class="input" type="text" placeholder="e.g. Q4 review, pension bonus added">
+          </div>
+        </div>
+        <p id="snap-overwrite-warning" class="text-warn" style="font-size: 0.82rem; font-weight: 600;" hidden>
+          A snapshot already exists for this date. Saving will update that date's entry.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-dialog="dialog-snapshot">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Snapshot</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL: SNAPSHOT DETAILS -->
+  <dialog id="dialog-snapshot-detail" class="modal" aria-labelledby="dialog-snapshot-detail-title">
+    <div class="modal-header">
+      <div>
+        <h2 id="dialog-snapshot-detail-title" class="card-title">Snapshot Breakdown</h2>
+        <p id="snapshot-detail-subtitle" class="card-subtitle"></p>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" data-close-dialog="dialog-snapshot-detail">Close</button>
+    </div>
+    <div id="snapshot-detail-body" class="modal-body"></div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" data-close-dialog="dialog-snapshot-detail">Done</button>
+    </div>
+  </dialog>
+
+  <!-- MODAL: SETTINGS, IMPORT & BACKUPS -->
+  <dialog id="dialog-settings" class="modal modal-wide" aria-labelledby="dialog-settings-title">
+    <div class="modal-header">
+      <div>
+        <h2 id="dialog-settings-title" class="card-title">Settings, CSV Import &amp; Backups</h2>
+        <p class="card-subtitle">Import your previous dashboard CSV, manage local backups, and update PIN</p>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" data-close-dialog="dialog-settings">Close</button>
+    </div>
+    <div id="settings-body" class="modal-body"></div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" data-close-dialog="dialog-settings">Close</button>
+    </div>
+  </dialog>
+
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>

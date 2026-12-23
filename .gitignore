@@ -1,0 +1,16 @@
+# Local household data & backups (never commit)
+data/
+wealth-data.json
+wealth-data*.json
+*.log
+
+# Local configuration overrides
+config.json
+
+# Python bytecode & virtualenvs
+__pycache__/
+*.py[cod]
+.venv/
+
+# macOS metadata
+.DS_Store

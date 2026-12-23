@@ -1,0 +1,24 @@
+{
+  "household": {
+    "name": "Alex & Jordan",
+    "currency": "GBP",
+    "members": [
+      { "id": "member_1", "name": "Alex" },
+      { "id": "member_2", "name": "Jordan" },
+      { "id": "joint", "name": "Joint" }
+    ]
+  },
+  "planner": {
+    "targetYear": 2040,
+    "growthRate": 6.0,
+    "inflationRate": 2.5,
+    "safeWithdrawalRate": 4.0,
+    "targetAnnualIncome": 45000,
+    "adjustForInflation": true
+  },
+  "settings": {
+    "defaultPin": "1234",
+    "theme": "light",
+    "port": 8765
+  }
+}
