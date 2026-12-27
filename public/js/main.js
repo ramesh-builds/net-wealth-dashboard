@@ -61,7 +61,7 @@ function setSaveStatus(status, label) {
 
 function scheduleSave({ immediate = false, forceBackup = false } = {}) {
   if (!state.data) return;
-  setSaveStatus('saving', 'Saving...');
+  setSaveStatus('saving', 'Saving…');
   if (saveTimer) clearTimeout(saveTimer);
 
   const runSave = async () => {
@@ -86,6 +86,10 @@ function scheduleSave({ immediate = false, forceBackup = false } = {}) {
 function applyTheme(theme) {
   const normalized = theme === 'dark' ? 'dark' : 'light';
   document.documentElement.setAttribute('data-theme', normalized);
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) {
+    themeMeta.setAttribute('content', normalized === 'dark' ? '#0c100f' : '#f6f4ef');
+  }
   const btn = document.getElementById('btn-theme-toggle');
   if (btn) {
     btn.textContent = normalized === 'dark' ? 'Light' : 'Dark';

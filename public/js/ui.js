@@ -201,7 +201,7 @@ export function renderOverview(container, state, actions) {
     assetBucketDefs.push({
       key: 'cash',
       value: summary.totalCash,
-      note: `${summary.counts.cash} cash accounts`,
+      note: `${summary.counts.cash} cash account${summary.counts.cash === 1 ? '' : 's'}`,
     });
   }
 

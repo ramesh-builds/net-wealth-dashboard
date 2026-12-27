@@ -14,6 +14,10 @@
     margin: 0;
   }
 
+  button, a, input, select, textarea {
+    touch-action: manipulation;
+  }
+
   button, input, select, textarea {
     font: inherit;
     color: inherit;
@@ -98,6 +102,9 @@
     --radius-lg: 18px;
     --radius-xl: 24px;
     --radius-pill: 999px;
+
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   }
 
   :root[data-theme="dark"] {
@@ -163,10 +170,10 @@
     font-family: var(--font-sans);
     background-color: var(--bg-canvas);
     color: var(--ink-primary);
-    min-height: 100vh;
+    min-height: 100dvh;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
-    transition: background-color 0.22s ease, color 0.22s ease;
+    transition: background-color 0.2s var(--ease-out), color 0.2s var(--ease-out);
   }
 
   h1, h2, h3, .serif-heading {
@@ -174,6 +181,11 @@
     font-weight: 600;
     letter-spacing: -0.015em;
     color: var(--ink-primary);
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
   }
 
   .num,
@@ -197,10 +209,9 @@
 
 @layer layout {
   .app-shell {
-    min-height: 100vh;
+    min-height: 100dvh;
     display: flex;
     flex-direction: column;
-    transition: filter 0.3s ease;
   }
 
   body.is-locked .app-shell {
@@ -213,6 +224,7 @@
     position: sticky;
     top: 0;
     z-index: 30;
+    padding-top: env(safe-area-inset-top, 0px);
     background: var(--bg-header);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
@@ -220,14 +232,20 @@
   }
 
   .header-inner {
-    max-width: 1320px;
+    max-width: 1380px;
     margin: 0 auto;
-    padding: 0.75rem 1.5rem;
+    padding: 0.7rem max(1.25rem, env(safe-area-inset-left, 0px)) 0.7rem max(1.25rem, env(safe-area-inset-right, 0px));
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
-    flex-wrap: wrap;
+    gap: 0.75rem;
+    flex-wrap: nowrap;
+  }
+
+  @media (max-width: 1220px) {
+    .header-inner {
+      flex-wrap: wrap;
+    }
   }
 
   .main-container {
@@ -242,7 +260,7 @@
     display: flex;
     flex-direction: column;
     gap: 1.5rem;
-    animation: fadeSlideIn 0.22s ease-out;
+    animation: fadeSlideIn 0.2s var(--ease-out);
   }
 
   .view-section[hidden] {
@@ -367,9 +385,9 @@
   }
 
   .nav-tab {
-    padding: 0.45rem 0.95rem;
+    padding: 0.42rem 0.78rem;
     border-radius: var(--radius-pill);
-    font-size: 0.84rem;
+    font-size: 0.83rem;
     font-weight: 600;
     color: var(--ink-secondary);
     white-space: nowrap;
@@ -434,12 +452,12 @@
     font-size: 0.84rem;
     font-weight: 600;
     border: 1px solid transparent;
-    transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease, color 0.16s ease;
+    transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s var(--ease-out), color 0.16s ease;
     white-space: nowrap;
   }
 
   .btn:active {
-    transform: translateY(1px);
+    transform: scale(0.97);
   }
 
   .btn-primary {
@@ -668,13 +686,19 @@
 
   .bucket-card-clickable {
     cursor: pointer;
-    transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    transition: transform 0.18s var(--ease-out), border-color 0.16s ease, box-shadow 0.16s ease;
   }
 
-  .bucket-card-clickable:hover {
-    transform: translateY(-2px);
-    border-color: var(--border-strong);
-    box-shadow: var(--shadow-elevated);
+  .bucket-card-clickable:active {
+    transform: scale(0.985);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .bucket-card-clickable:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-elevated);
+    }
   }
 
   .bucket-value {
@@ -1154,7 +1178,7 @@
     margin: auto;
     opacity: 1;
     transform: translateY(0) scale(1);
-    transition: opacity 0.18s ease, transform 0.18s ease, display 0.18s allow-discrete, overlay 0.18s allow-discrete;
+    transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out), display 0.2s allow-discrete, overlay 0.2s allow-discrete;
   }
 
   dialog.modal.modal-wide {
@@ -1169,7 +1193,7 @@
   @starting-style {
     dialog.modal[open] {
       opacity: 0;
-      transform: translateY(8px) scale(0.98);
+      transform: translateY(8px) scale(0.96);
     }
   }
 
@@ -1187,8 +1211,9 @@
     display: flex;
     flex-direction: column;
     gap: 1rem;
-    max-height: 72vh;
+    max-height: 72dvh;
     overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .modal-footer {
@@ -1255,8 +1280,8 @@
   /* Toast notification */
   .toast-stack {
     position: fixed;
-    bottom: 1.25rem;
-    right: 1.25rem;
+    bottom: max(1.25rem, env(safe-area-inset-bottom, 0px));
+    right: max(1.25rem, env(safe-area-inset-right, 0px));
     z-index: 90;
     display: flex;
     flex-direction: column;
@@ -1273,7 +1298,7 @@
     font-size: 0.84rem;
     font-weight: 500;
     box-shadow: var(--shadow-elevated);
-    animation: fadeSlideIn 0.2s ease-out;
+    animation: fadeSlideIn 0.2s var(--ease-out);
   }
 }
 
@@ -1367,7 +1392,11 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  .save-pill[data-state="saving"] .save-dot {
+    animation: none;
   }
 }
 
@@ -1402,8 +1431,9 @@
  * ========================================================================== */
 .setup-card {
   width: min(720px, 96vw);
-  max-height: 92vh;
+  max-height: 92dvh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--bg-elevated);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg, 18px);

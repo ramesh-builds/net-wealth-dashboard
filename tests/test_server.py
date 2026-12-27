@@ -194,5 +194,45 @@ class WealthServerTests(unittest.TestCase):
             self.assertIn("switchView(state.activeView)", js)
 
 
+class AccessibilityAndUiBaselineTests(unittest.TestCase):
+    """Static regression tests for WCAG 2.2 AA and UI design-engineering baseline."""
+
+    @classmethod
+    def setUpClass(cls):
+        public_dir = Path(__file__).resolve().parent.parent / "public"
+        cls.html = (public_dir / "index.html").read_text(encoding="utf-8")
+        cls.css = (public_dir / "css" / "styles.css").read_text(encoding="utf-8")
+        cls.main_js = (public_dir / "js" / "main.js").read_text(encoding="utf-8")
+        cls.ui_js = (public_dir / "js" / "ui.js").read_text(encoding="utf-8")
+
+    def test_wcag_landmarks_and_live_regions(self):
+        self.assertIn('href="#main-content"', self.html)
+        self.assertIn('id="main-content"', self.html)
+        self.assertIn('role="tablist"', self.html)
+        self.assertIn('role="tabpanel"', self.html)
+        self.assertIn('role="alert"', self.html)
+        self.assertIn('role="status"', self.html)
+        self.assertIn('aria-live="polite"', self.html)
+        self.assertIn("appShell.inert = blocked", self.main_js)
+
+    def test_ui_design_engineering_and_motion_baseline(self):
+        self.assertIn("--ease-out:", self.css)
+        self.assertIn("min-height: 100dvh", self.css)
+        self.assertNotIn("min-height: 100vh", self.css)
+        self.assertIn("text-wrap: balance", self.css)
+        self.assertIn("text-wrap: pretty", self.css)
+        self.assertIn("overscroll-behavior: contain", self.css)
+        self.assertIn("touch-action: manipulation", self.css)
+        self.assertIn("@media (hover: hover) and (pointer: fine)", self.css)
+        self.assertIn("prefers-reduced-motion: reduce", self.css)
+        self.assertIn("scale(0.97)", self.css)
+        self.assertNotIn("transition: all", self.css)
+
+    def test_copy_and_theme_color_polish(self):
+        self.assertNotIn("cash accounts`", self.ui_js)
+        self.assertIn("Saving…", self.main_js)
+        self.assertIn('meta[name="theme-color"]', self.main_js)
+
+
 if __name__ == "__main__":
     unittest.main()
