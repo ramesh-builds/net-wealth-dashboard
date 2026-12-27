@@ -109,7 +109,7 @@ Planned ideas for future releases (follow or suggest ideas in [Issues](https://g
 
 - [ ] **Multi-currency investments:** Track individual accounts and holdings in different currencies with automatic conversion into the household base currency.
 - [ ] **Custom property ownership splits:** Assign properties and mortgages across household members using custom percentage allocations (e.g. 60/40, 50/50).
-- [ ] **Edit household & modules in Settings:** Toggle Retirement Planner / Properties modules and edit household members & base currency after initial setup.
+- [ ] **Edit household details in Settings:** Add/rename household members and change base currency after initial setup (toggling Retirement Planner and Properties modules is already available in **Settings → Dashboard Modules**).
 - [ ] **Fast monthly check-in mode:** Compact single-screen table to update all balances and save a snapshot in ~60 seconds.
 - [ ] **Debt payoff planner:** Avalanche vs. snowball comparison showing interest saved and payoff dates with extra monthly payments.
 - [ ] **Printable / PDF summary report:** Clean quarterly or annual net worth report for saving or sharing.

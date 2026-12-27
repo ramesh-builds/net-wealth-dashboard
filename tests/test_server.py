@@ -138,6 +138,61 @@ class WealthServerTests(unittest.TestCase):
             self.assertIn("Net Wealth Dashboard", html)
             self.assertIn("setup-overlay", html)
 
+    def test_module_toggles_persist_and_preserve_data(self):
+        # Simulate finishing setup with optional modules disabled
+        _, data = self._request_json("GET", "/api/data")
+        data["settings"]["setupComplete"] = True
+        data["settings"]["retirementEnabled"] = False
+        data["settings"]["propertiesEnabled"] = False
+        status, saved = self._request_json("PUT", "/api/data", data)
+        self.assertEqual(status, 200)
+        self.assertFalse(saved["settings"]["retirementEnabled"])
+        self.assertFalse(saved["settings"]["propertiesEnabled"])
+
+        # Re-enable both modules later and add a property + custom planner target
+        saved["settings"]["retirementEnabled"] = True
+        saved["settings"]["propertiesEnabled"] = True
+        saved["planner"]["targetYear"] = 2045
+        saved["properties"] = [
+            {
+                "id": "prop-1",
+                "name": "Primary Residence",
+                "owner": "joint",
+                "marketValue": 450000,
+                "mortgageBalance": 250000,
+                "interestRate": 4.25,
+                "notes": "",
+                "archived": False,
+            }
+        ]
+        status, updated = self._request_json("PUT", "/api/data", saved)
+        self.assertEqual(status, 200)
+        self.assertTrue(updated["settings"]["retirementEnabled"])
+        self.assertTrue(updated["settings"]["propertiesEnabled"])
+        self.assertEqual(len(updated["properties"]), 1)
+
+        # Hide modules again and verify saved property & planner data remain intact
+        updated["settings"]["retirementEnabled"] = False
+        updated["settings"]["propertiesEnabled"] = False
+        status, hidden = self._request_json("PUT", "/api/data", updated)
+        self.assertEqual(status, 200)
+
+        _, reloaded = self._request_json("GET", "/api/data")
+        self.assertFalse(reloaded["settings"]["retirementEnabled"])
+        self.assertFalse(reloaded["settings"]["propertiesEnabled"])
+        self.assertEqual(reloaded["planner"]["targetYear"], 2045)
+        self.assertEqual(len(reloaded["properties"]), 1)
+        self.assertEqual(reloaded["properties"][0]["name"], "Primary Residence")
+
+    def test_settings_ui_exposes_dashboard_module_toggles(self):
+        with self._open(f"{self.base_url}/js/main.js") as resp:
+            self.assertEqual(resp.status, 200)
+            js = resp.read().decode("utf-8")
+            self.assertIn("Dashboard Modules", js)
+            self.assertIn("applyModuleToggle('retirementEnabled'", js)
+            self.assertIn("applyModuleToggle('propertiesEnabled'", js)
+            self.assertIn("switchView(state.activeView)", js)
+
 
 if __name__ == "__main__":
     unittest.main()

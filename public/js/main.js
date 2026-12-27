@@ -622,6 +622,49 @@ function syncDebtModalPreview() {
 function renderSettingsContent(body, health, backups) {
   body.replaceChildren();
 
+  // 0. Dashboard Modules (enable/disable optional tabs after initial setup)
+  const retirementEnabled = state.data.settings?.retirementEnabled !== false;
+  const propertiesEnabled = state.data.settings?.propertiesEnabled !== false;
+
+  const retirementToggle = el('input', { type: 'checkbox', checked: retirementEnabled });
+  const propertiesToggle = el('input', { type: 'checkbox', checked: propertiesEnabled });
+
+  const applyModuleToggle = (key, enabled, label) => {
+    state.data.settings = { ...(state.data.settings || {}), [key]: enabled };
+    if (key === 'propertiesEnabled' && !Array.isArray(state.data.properties)) {
+      state.data.properties = [];
+    }
+    syncBrandAndChrome();
+    switchView(state.activeView);
+    scheduleSave({ immediate: true });
+    showToast(`${label} ${enabled ? 'enabled' : 'hidden'}`);
+  };
+
+  retirementToggle.addEventListener('change', () => {
+    applyModuleToggle('retirementEnabled', retirementToggle.checked, 'Retirement Planner');
+  });
+  propertiesToggle.addEventListener('change', () => {
+    applyModuleToggle('propertiesEnabled', propertiesToggle.checked, 'Properties & Mortgages');
+  });
+
+  body.appendChild(
+    el('div', { class: 'card stack-sm', style: { boxShadow: 'none' } }, [
+      el('h3', { class: 'card-title', text: 'Dashboard Modules' }),
+      el('p', {
+        class: 'card-subtitle',
+        text: 'Show or hide optional tabs anytime — disabling a module hides its tab without deleting your saved data.',
+      }),
+      el('label', { class: 'flex-row', style: { fontSize: '0.86rem', cursor: 'pointer' } }, [
+        retirementToggle,
+        el('span', { text: 'Retirement Planner tab & target progress' }),
+      ]),
+      el('label', { class: 'flex-row', style: { fontSize: '0.86rem', cursor: 'pointer' } }, [
+        propertiesToggle,
+        el('span', { text: 'Properties & Mortgages tab' }),
+      ]),
+    ])
+  );
+
   // 1. Import from existing Financial_Dashboard.html CSV
   const importPreviewHost = el('div', { class: 'stack-sm' });
   const csvInput = el('input', {
