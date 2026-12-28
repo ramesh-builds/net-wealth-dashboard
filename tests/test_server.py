@@ -193,6 +193,18 @@ class WealthServerTests(unittest.TestCase):
             self.assertIn("applyModuleToggle('propertiesEnabled'", js)
             self.assertIn("switchView(state.activeView)", js)
 
+    def test_styles_keep_desktop_header_single_row_and_custom_css_props_work(self):
+        with self._open(f"{self.base_url}/css/styles.css") as resp:
+            self.assertEqual(resp.status, 200)
+            css = resp.read().decode("utf-8")
+            self.assertIn("flex-wrap: nowrap;", css)
+            self.assertIn("@media (max-width: 1220px)", css)
+
+        with self._open(f"{self.base_url}/js/ui.js") as resp:
+            self.assertEqual(resp.status, 200)
+            ui_js = resp.read().decode("utf-8")
+            self.assertIn("node.style.setProperty(prop, String(pval))", ui_js)
+
 
 class AccessibilityAndUiBaselineTests(unittest.TestCase):
     """Static regression tests for WCAG 2.2 AA and UI design-engineering baseline."""

@@ -246,10 +246,13 @@
     .header-inner {
       flex-wrap: wrap;
     }
+    .header-actions {
+      flex-wrap: wrap;
+    }
   }
 
   .main-container {
-    max-width: 1320px;
+    max-width: 1360px;
     width: 100%;
     margin: 0 auto;
     padding: 1.75rem 1.5rem 4rem;
@@ -407,21 +410,23 @@
   .header-actions {
     display: flex;
     align-items: center;
-    gap: 0.45rem;
-    flex-wrap: wrap;
+    gap: 0.4rem;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
   }
 
   .save-pill {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    padding: 0.32rem 0.7rem;
+    padding: 0.3rem 0.6rem;
     border-radius: var(--radius-pill);
     font-size: 0.75rem;
     font-weight: 600;
     color: var(--ink-secondary);
     background: var(--bg-recessed);
     border: 1px solid var(--border-hairline);
+    white-space: nowrap;
   }
 
   .save-dot {
