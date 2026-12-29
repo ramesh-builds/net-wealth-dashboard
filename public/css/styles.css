@@ -1213,6 +1213,78 @@
     font-size: 0.78rem;
   }
 
+  /* Retirement & State Pension Bridge Planner */
+  .retirement-age-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+
+  .retirement-milestone-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  @media (min-width: 721px) {
+    .retirement-milestone-grid > .mini-stat {
+      display: grid;
+      grid-template-rows: subgrid;
+      grid-row: span 3;
+      row-gap: 0.25rem;
+      align-content: start;
+    }
+
+    .retirement-milestone-grid > .mini-stat .mini-stat-value,
+    .retirement-milestone-grid > .mini-stat .mini-stat-note {
+      margin-top: 0;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .retirement-milestone-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .retirement-hover-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.55rem 0.8rem;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-sm);
+    font-size: 0.78rem;
+  }
+
+  .retirement-coast-note {
+    padding: 0.55rem 0.75rem;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-sm);
+    font-size: 0.76rem;
+    color: var(--ink-secondary);
+    line-height: 1.45;
+  }
+
+  .retirement-helper-note {
+    font-size: 0.72rem;
+    color: var(--ink-muted);
+    line-height: 1.35;
+  }
+
+  .income-mix-bar {
+    display: flex;
+    height: 14px;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    background: var(--bg-recessed);
+    gap: 2px;
+  }
+
   .apr-pill {
     display: inline-flex;
     align-items: center;

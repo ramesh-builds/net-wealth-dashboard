@@ -1,6 +1,6 @@
 # Net Wealth Dashboard (v0.2)
 
-A private, local-first Net Wealth & Retirement Planning Dashboard for tracking household savings, ISAs, general investments, pensions, properties, mortgages, and debts — without day-to-day expense tracking.
+A private, local-first personal finance, net worth, and retirement planning dashboard for tracking household savings, ISAs, general investments, pensions, properties, mortgages, and debts — without day-to-day expense tracking.
 
 All data stays on your computer in `data/wealth-data.json`. There is no build step, no external database, and no personal data pre-loaded.
 
@@ -15,8 +15,8 @@ All data stays on your computer in `data/wealth-data.json`. There is no build st
 <details>
 <summary><strong>View more screenshots (Retirement, Properties &amp; Debt Strategy)</strong></summary>
 
-### Retirement Planner
-![2042 Retirement Planner (Dark Mode)](docs/screenshots/planner-dark.png)
+### Retirement & Pension Bridge Planner
+![Retirement & Pension Bridge Planner (Dark Mode)](docs/screenshots/planner-dark.png)
 
 ### Properties & Mortgages
 ![Properties & Mortgages (Dark Mode)](docs/screenshots/properties-dark.png)
@@ -102,6 +102,16 @@ WEALTH_DATA_FILE="$HOME/Library/Mobile Documents/com~apple~CloudDocs/Wealth/weal
 ├── Disable Auto-Start.command
 └── LICENSE
 ```
+
+## Retirement & State Pension Bridge Planner (Retirement Tab)
+
+The **Retirement** tab models your full-life pension journey from today through retirement, the pre-State Pension bridge, and age 67+ (illustrative projections only — not financial advice):
+
+- **Full-life timeline controls:** Set **Current Age**, **Stop Contributing Age** (automatically showing any coasting years before drawdown), **Start Drawing Pension Age** (e.g. UK age 57), and **State Pension Age** (e.g. 67), alongside **Portfolio Scope** (`Pensions Only` vs. `Pensions + ISAs + GIAs`) and **Today's £ (Real) / Future £ (Nominal)** purchasing power.
+- **Pragmatic defaults with inflation built in:** Editable **Pension Growth Rate** (`6.0%` default for a diversified portfolio net of fees) and **Inflation Rate** (`3.0%` default sitting between the Bank of England 2% target and 100-year UK averages), applied consistently across contributions, drawdown, and State Pension.
+- **Optional UK State Pension toggle:** Include or exclude estimated State Pension (solo or couple) to see how annual drawdown from your personal pension drops once State Pension begins — with a dashed *without State Pension* comparison line on the chart.
+- **Chronological milestones & depletion age:** Three aligned milestone cards show **1. Pot at Drawdown Start**, **2. Pot at State Pension Age**, and **3. Pension Runs Out At** (the exact Age & Year the pot is projected to reach £0, simulated to age 110, plus a direct `£0 at Age XX` marker on the chart).
+- **Income mix & age-by-age table:** Stacked income bars compare 100% personal pension draw during the bridge years against your personal + State Pension split from State Pension age onwards, paired with a toggleable Age-by-Age table.
 
 ## Debt Strategy (Debts Tab)
 

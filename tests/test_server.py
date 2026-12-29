@@ -247,6 +247,34 @@ class WealthServerTests(unittest.TestCase):
             main_js = resp.read().decode("utf-8")
             self.assertIn("setText('nav-tab-planner', 'Retirement');", main_js)
 
+    def test_retirement_bridge_planner_defaults_and_ui(self):
+        _, data = self._request_json("GET", "/api/data")
+        planner = data["planner"]
+        self.assertEqual(planner["growthRate"], 6.0)
+        self.assertEqual(planner["inflationRate"], 3.0)
+        self.assertEqual(planner["stopContributingAge"], 55)
+        self.assertEqual(planner["drawdownStartAge"], 57)
+        self.assertEqual(planner["statePensionAge"], 67)
+        self.assertTrue(planner["includeStatePension"])
+
+        with self._open(f"{self.base_url}/js/calculations.js") as resp:
+            self.assertEqual(resp.status, 200)
+            calc_js = resp.read().decode("utf-8")
+            self.assertIn("export function computeRetirementBridge", calc_js)
+            self.assertIn("depletedAge", calc_js)
+
+        with self._open(f"{self.base_url}/js/charts.js") as resp:
+            self.assertEqual(resp.status, 200)
+            charts_js = resp.read().decode("utf-8")
+            self.assertIn("export function renderRetirementBridgeChart", charts_js)
+
+        with self._open(f"{self.base_url}/js/ui.js") as resp:
+            self.assertEqual(resp.status, 200)
+            ui_js = resp.read().decode("utf-8")
+            self.assertIn("Retirement & Pension Bridge Planner", ui_js)
+            self.assertIn("3. Pension Runs Out At", ui_js)
+            self.assertIn("Include UK State Pension", ui_js)
+
 
 class AccessibilityAndUiBaselineTests(unittest.TestCase):
     """Static regression tests for WCAG 2.2 AA and UI design-engineering baseline."""
