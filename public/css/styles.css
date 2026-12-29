@@ -1066,6 +1066,153 @@
     border-color: rgba(24, 107, 73, 0.25);
   }
 
+  /* Consolidated Debt Split & Payoff Strategy Studio */
+  .debt-split-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .debt-split-grid.is-two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (max-width: 720px) {
+    .debt-split-grid,
+    .debt-split-grid.is-two {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .debt-split-tile {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.65rem 0.85rem;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-md);
+    font-size: 0.8rem;
+  }
+
+  .debt-split-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .strategy-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.85rem;
+  }
+
+  @media (max-width: 760px) {
+    .strategy-cards-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .strategy-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    text-align: left;
+    min-width: 0;
+    overflow: hidden;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-lg);
+    padding: 1rem 1.1rem;
+    box-shadow: var(--shadow-card);
+    transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+  }
+
+  .strategy-card:hover {
+    border-color: var(--border-strong);
+  }
+
+  .strategy-card.is-selected {
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 1px var(--accent-primary), var(--shadow-card);
+  }
+
+  .strategy-card-metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+    margin-top: 0.85rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border-hairline);
+  }
+
+  .strategy-metric-val {
+    font-family: var(--font-serif);
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--ink-primary);
+    margin-top: 0.15rem;
+  }
+
+  .debt-summary-box {
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-md);
+    padding: 0.85rem 0.95rem;
+    font-size: 0.8rem;
+  }
+
+  .debt-summary-list {
+    margin: 0.4rem 0 0;
+    padding-left: 1.1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    color: var(--ink-secondary);
+    line-height: 1.45;
+  }
+
+  .debt-disclaimer {
+    font-size: 0.75rem;
+    color: var(--ink-muted);
+    line-height: 1.45;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--border-hairline);
+  }
+
+  .debt-rank-badge {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    font-size: 0.74rem;
+    font-weight: 700;
+    background: var(--bg-recessed);
+    border: 1px solid var(--border-hairline);
+    color: var(--ink-primary);
+    flex-shrink: 0;
+  }
+
+  .debt-rank-badge.is-top {
+    background: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: var(--ink-on-accent);
+  }
+
+  .debt-alloc-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--border-hairline);
+    font-size: 0.78rem;
+  }
+
   .apr-pill {
     display: inline-flex;
     align-items: center;

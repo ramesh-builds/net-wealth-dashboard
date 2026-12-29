@@ -937,6 +937,233 @@ export function renderDebtInterestChart(container, debts, { mode = 'interest' } 
   container.appendChild(tooltip);
 }
 
+/**
+ * 5. Multi-Strategy Debt Paydown Trajectory SVG Chart
+ */
+export function renderDebtPaydownChart(container, strategies, { selected = 'avalanche' } = {}) {
+  container.replaceChildren();
+
+  if (!strategies?.hasDebts) {
+    container.appendChild(
+      divEl(
+        'chart-empty',
+        'Add a credit card or loan with an outstanding balance to project your debt paydown curve.'
+      )
+    );
+    return;
+  }
+
+  const { baseline, avalanche, hybrid, snowball } = strategies;
+  const width = Math.max(container.clientWidth || 680, 380);
+  const height = 220;
+  const pad = { top: 18, right: 20, bottom: 32, left: 58 };
+  const plotW = Math.max(120, width - pad.left - pad.right);
+  const plotH = Math.max(90, height - pad.top - pad.bottom);
+
+  const maxMonths = Math.max(baseline.months, avalanche.months, hybrid.months, snowball.months, 6);
+  const rawMaxBal = baseline.trajectory[0]?.total || 1;
+  const yMax = niceMax(rawMaxBal);
+
+  const xForMonth = (m) => pad.left + (m / maxMonths) * plotW;
+  const yForVal = (v) => pad.top + plotH - (Math.max(0, v) / yMax) * plotH;
+  const pathOf = (traj) =>
+    traj.map((p, i) => `${i === 0 ? 'M' : 'L'} ${xForMonth(p.month).toFixed(1)},${yForVal(p.total).toFixed(1)}`).join(' ');
+
+  const svg = svgEl('svg', {
+    viewBox: `0 0 ${width} ${height}`,
+    width: '100%',
+    height,
+    role: 'img',
+    'aria-label': 'Projected debt balance paydown across Avalanche, Hybrid, and Snowball strategies',
+  });
+
+  // Horizontal gridlines + Y labels
+  const ticks = 4;
+  for (let i = 0; i <= ticks; i += 1) {
+    const val = (yMax / ticks) * i;
+    const y = yForVal(val);
+    svg.appendChild(
+      svgEl('line', {
+        x1: pad.left,
+        x2: pad.left + plotW,
+        y1: y,
+        y2: y,
+        stroke: 'var(--border-hairline)',
+        'stroke-dasharray': i === 0 ? 'none' : '3 3',
+      })
+    );
+    const label = svgEl('text', {
+      x: pad.left - 8,
+      y: y + 4,
+      'text-anchor': 'end',
+      fill: 'var(--ink-muted)',
+      'font-size': 11,
+      class: 'num',
+    });
+    label.textContent = formatGBP(val, { compact: val >= 1000 });
+    svg.appendChild(label);
+  }
+
+  const seriesList = [
+    { key: 'avalanche', label: 'Avalanche', sim: avalanche, color: 'var(--accent-primary)' },
+    { key: 'hybrid', label: 'Hybrid', sim: hybrid, color: 'var(--bucket-pension)' },
+    { key: 'snowball', label: 'Snowball', sim: snowball, color: 'var(--bucket-isa)' },
+  ];
+  const activeSeries = seriesList.find((s) => s.key === selected) || seriesList[0];
+
+  // Baseline minimums-only dashed line
+  svg.appendChild(
+    svgEl('path', {
+      d: pathOf(baseline.trajectory),
+      fill: 'none',
+      stroke: 'var(--ink-muted)',
+      'stroke-width': 1.5,
+      'stroke-dasharray': '5 4',
+      opacity: '0.65',
+    })
+  );
+
+  // Subtle lines for unselected strategies
+  seriesList
+    .filter((s) => s.key !== activeSeries.key)
+    .forEach((s) => {
+      svg.appendChild(
+        svgEl('path', {
+          d: pathOf(s.sim.trajectory),
+          fill: 'none',
+          stroke: s.color,
+          'stroke-width': 1.5,
+          opacity: '0.35',
+        })
+      );
+    });
+
+  // Active strategy bold curve + debt-free dot
+  svg.appendChild(
+    svgEl('path', {
+      d: pathOf(activeSeries.sim.trajectory),
+      fill: 'none',
+      stroke: activeSeries.color,
+      'stroke-width': 2.75,
+      'stroke-linejoin': 'round',
+    })
+  );
+
+  const endX = xForMonth(activeSeries.sim.months);
+  const endY = yForVal(activeSeries.sim.trajectory[activeSeries.sim.trajectory.length - 1]?.total || 0);
+  svg.appendChild(
+    svgEl('circle', {
+      cx: endX,
+      cy: endY,
+      r: 4.5,
+      fill: activeSeries.color,
+      stroke: 'var(--bg-elevated)',
+      'stroke-width': 2,
+    })
+  );
+
+  // X-axis milestone labels
+  const startLabel = svgEl('text', {
+    x: pad.left,
+    y: height - 8,
+    fill: 'var(--ink-muted)',
+    'font-size': 11,
+  });
+  startLabel.textContent = 'Now';
+  svg.appendChild(startLabel);
+
+  const activeLabelX = Math.min(Math.max(endX, pad.left + 44), pad.left + plotW - 95);
+  const activeLabel = svgEl('text', {
+    x: activeLabelX,
+    y: height - 8,
+    'text-anchor': 'middle',
+    fill: activeSeries.color,
+    'font-size': 11,
+    'font-weight': 700,
+    class: 'num',
+  });
+  activeLabel.textContent = activeSeries.sim.debtFreeDate;
+  svg.appendChild(activeLabel);
+
+  if (baseline.months > activeSeries.sim.months) {
+    const baseLabel = svgEl('text', {
+      x: pad.left + plotW,
+      y: height - 8,
+      'text-anchor': 'end',
+      fill: 'var(--ink-muted)',
+      'font-size': 11,
+      class: 'num',
+    });
+    baseLabel.textContent = baseline.capped ? 'Min: 30+ yrs' : `Min: ${baseline.months} mo`;
+    svg.appendChild(baseLabel);
+  }
+
+  // Interactive hover crosshair & tooltip
+  const tooltip = divEl('chart-tooltip');
+  tooltip.style.opacity = '0';
+
+  const crosshair = svgEl('line', {
+    x1: 0,
+    x2: 0,
+    y1: pad.top,
+    y2: pad.top + plotH,
+    stroke: 'var(--border-strong)',
+    'stroke-width': 1,
+    'stroke-dasharray': '3 3',
+    style: 'opacity: 0;',
+  });
+  svg.appendChild(crosshair);
+
+  const hitRect = svgEl('rect', {
+    x: pad.left,
+    y: pad.top,
+    width: plotW,
+    height: plotH,
+    fill: 'transparent',
+    style: 'cursor: crosshair;',
+  });
+  svg.appendChild(hitRect);
+
+  const valAtMonth = (sim, m) => {
+    const idx = Math.min(m, sim.trajectory.length - 1);
+    return sim.trajectory[idx]?.total ?? 0;
+  };
+
+  hitRect.addEventListener('pointermove', (e) => {
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width) return;
+    const svgX = ((e.clientX - rect.left) / rect.width) * width;
+    const m = Math.round(Math.min(1, Math.max(0, (svgX - pad.left) / plotW)) * maxMonths);
+    const px = xForMonth(m);
+    crosshair.setAttribute('x1', px);
+    crosshair.setAttribute('x2', px);
+    crosshair.style.opacity = '1';
+
+    tooltip.replaceChildren();
+    const head = divEl();
+    head.style.fontWeight = '700';
+    head.style.marginBottom = '4px';
+    head.textContent = m === 0 ? 'Today' : `Month ${m}`;
+    tooltip.appendChild(head);
+
+    seriesList.forEach((s) => {
+      tooltip.appendChild(makeTooltipRow(s.label, formatGBP(valAtMonth(s.sim, m)), s.key === activeSeries.key));
+    });
+    tooltip.appendChild(makeTooltipRow('Minimums only', formatGBP(valAtMonth(baseline, m)), false));
+
+    tooltip.style.opacity = '1';
+    positionTooltip(tooltip, container, e.clientX - rect.left, e.clientY - rect.top);
+  });
+
+  hitRect.addEventListener('pointerleave', () => {
+    crosshair.style.opacity = '0';
+    tooltip.style.opacity = '0';
+  });
+
+  container.appendChild(svg);
+  container.appendChild(tooltip);
+}
+
 function makeTooltipRow(label, value, bold = false) {
   const row = divEl('flex-between');
   row.style.gap = '12px';

@@ -103,6 +103,15 @@ WEALTH_DATA_FILE="$HOME/Library/Mobile Documents/com~apple~CloudDocs/Wealth/weal
 └── LICENSE
 ```
 
+## Debt Strategy (Debts Tab)
+
+The **Debts** tab combines everyday credit card and loan tracking with an interactive, client-side **Debt Strategy** studio (illustrative calculations only — not financial advice):
+
+- **Three payoff strategies compared live:** **Avalanche** (highest APR first), **Hybrid** (smallest balance first for one quick win, then highest APR), and **Snowball** (smallest balance first), computed via a deterministic month-by-month amortisation loop.
+- **Extra monthly payment modelling:** Adjust overpayments via slider or numeric input to see projected debt-free dates, total interest paid, and interest difference compared with minimum payments alone.
+- **Unified analytics & paydown curve:** Toggle between the multi-strategy **Paydown Curve** (with a minimums-only baseline), owner-coloured **Interest Cost** comparison bars, and a **Side-by-Side** per-account payoff table.
+- **Household Debt Split & auto-ordered cards:** View balances, monthly interest burn, and weighted APR by household member on a compact stacked ownership bar, while your inline-editable cards and loans automatically order (`#1–#N`) by the active strategy with Month 1 target allocations and estimated payoff dates.
+
 ## Roadmap
 
 Planned ideas for future releases (follow or suggest ideas in [Issues](https://github.com/ramesh-builds/net-wealth-dashboard/issues)):
@@ -111,7 +120,7 @@ Planned ideas for future releases (follow or suggest ideas in [Issues](https://g
 - [ ] **Custom property ownership splits:** Assign properties and mortgages across household members using custom percentage allocations (e.g. 60/40, 50/50).
 - [ ] **Edit household details in Settings:** Add/rename household members and change base currency after initial setup (toggling Retirement Planner and Properties modules is already available in **Settings → Dashboard Modules**).
 - [ ] **Fast monthly check-in mode:** Compact single-screen table to update all balances and save a snapshot in ~60 seconds.
-- [ ] **Debt payoff planner:** Avalanche vs. snowball comparison showing interest saved and payoff dates with extra monthly payments.
+- [x] **Debt payoff planner (Debt Strategy):** Avalanche, Hybrid, and Snowball comparison inside the **Debts** tab showing projected interest, debt-free dates, paydown curve, and Month 1 payment allocations with extra monthly overpayments.
 - [ ] **Printable / PDF summary report:** Clean quarterly or annual net worth report for saving or sharing.
 - [ ] **Contributions vs. growth tracking:** Optional cost-basis field to separate new savings from investment returns.
 - [ ] **Password-encrypted backups:** Optional AES-GCM encrypted JSON backup export/import.
