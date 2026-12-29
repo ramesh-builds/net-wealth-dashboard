@@ -235,6 +235,18 @@ class WealthServerTests(unittest.TestCase):
             self.assertNotIn("Recommended:", ui_js)
             self.assertNotIn("Joint's", ui_js)
 
+    def test_top_navigation_uses_consistent_one_word_labels(self):
+        with self._open(f"{self.base_url}/") as resp:
+            self.assertEqual(resp.status, 200)
+            html = resp.read().decode("utf-8")
+            for label in (">Overview<", ">Accounts<", ">Properties<", ">Debts<", ">Retirement<", ">History<"):
+                self.assertIn(label, html)
+
+        with self._open(f"{self.base_url}/js/main.js") as resp:
+            self.assertEqual(resp.status, 200)
+            main_js = resp.read().decode("utf-8")
+            self.assertIn("setText('nav-tab-planner', 'Retirement');", main_js)
+
 
 class AccessibilityAndUiBaselineTests(unittest.TestCase):
     """Static regression tests for WCAG 2.2 AA and UI design-engineering baseline."""

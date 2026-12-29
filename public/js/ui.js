@@ -130,7 +130,7 @@ export function renderOverview(container, state, actions) {
           el('button', {
             type: 'button',
             class: 'btn btn-primary',
-            text: 'Update Portfolios',
+            text: 'Update Accounts',
             onClick: () => actions.switchView('portfolios'),
           }),
         ]),
@@ -558,7 +558,7 @@ export function renderPortfolios(container, state, actions) {
     el('div', { class: 'toolbar' }, [
       el('div', { class: 'toolbar-left' }, [
         el('div', {}, [
-          el('h2', { class: 'serif-heading', style: { fontSize: '1.5rem' }, text: 'Portfolios & Accounts' }),
+          el('h2', { class: 'serif-heading', style: { fontSize: '1.5rem' }, text: 'Accounts & Portfolios' }),
           el('p', {
             class: 'secondary',
             style: { fontSize: '0.84rem' },

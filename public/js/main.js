@@ -174,7 +174,7 @@ function syncBrandAndChrome() {
     'brand-subtitle',
     retirementEnabled ? `Household Savings & ${targetYear} Retirement` : 'Household Net Wealth'
   );
-  setText('nav-tab-planner', `${targetYear} Planner`);
+  setText('nav-tab-planner', 'Retirement');
   setText('lock-subtitle', `Enter your PIN to view ${name}'s household wealth.`);
 
   populateOwnerSelect('acc-owner');
@@ -677,7 +677,7 @@ function renderSettingsContent(body, health, backups) {
       }),
       el('label', { class: 'flex-row', style: { fontSize: '0.86rem', cursor: 'pointer' } }, [
         retirementToggle,
-        el('span', { text: 'Retirement Planner tab & target progress' }),
+        el('span', { text: 'Retirement tab & target progress' }),
       ]),
       el('label', { class: 'flex-row', style: { fontSize: '0.86rem', cursor: 'pointer' } }, [
         propertiesToggle,
@@ -1190,7 +1190,7 @@ function wireEvents() {
                 el('p', {
                   class: 'secondary',
                   style: { fontSize: '0.86rem' },
-                  text: 'Set your target retirement year and baseline planning assumptions. You can adjust these interactively anytime in the Planner tab.',
+                  text: 'Set your target retirement year and baseline planning assumptions. You can adjust these interactively anytime in the Retirement tab.',
                 }),
                 el('div', { class: 'grid-2' }, [
                   numField('Target Retirement Year', 'targetYear', '1'),
@@ -1203,7 +1203,7 @@ function wireEvents() {
             : el('p', {
                 class: 'secondary',
                 style: { fontSize: '0.86rem', fontStyle: 'italic' },
-                text: 'No retirement target? Skip this module — the Planner tab and retirement teaser will stay hidden unless you enable it later.',
+                text: 'No retirement target? Skip this module — the Retirement tab and retirement teaser will stay hidden unless you enable it later.',
               }),
         ])
       );
