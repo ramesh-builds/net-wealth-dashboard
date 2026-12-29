@@ -1172,13 +1172,14 @@ export function renderRetirementBridgeChart(container, model, { readoutEl = null
 
   const {
     main,
-    withoutStatePension,
     currentAge,
     stopContributingAge,
     drawdownStartAge,
     statePensionAge,
     chartEndAge,
     includeStatePension,
+    statePensionAnnual,
+    scope,
   } = model;
   const rows = main.rows || [];
   if (rows.length < 2) {
@@ -1194,11 +1195,7 @@ export function renderRetirementBridgeChart(container, model, { readoutEl = null
 
   const minAge = currentAge;
   const maxAge = chartEndAge;
-  const maxRaw = Math.max(
-    ...rows.map((r) => r.pot),
-    ...(withoutStatePension?.rows || []).map((r) => r.pot),
-    100000
-  );
+  const maxRaw = Math.max(...rows.map((r) => r.pot), 100000);
   const yMax = niceMax(maxRaw * 1.08);
 
   const xForAge = (age) => pad.left + ((age - minAge) / Math.max(1, maxAge - minAge)) * plotW;
@@ -1334,19 +1331,6 @@ export function renderRetirementBridgeChart(container, model, { readoutEl = null
     })
   );
 
-  if (includeStatePension && withoutStatePension?.rows?.length) {
-    svg.appendChild(
-      svgEl('path', {
-        d: pathOf(withoutStatePension.rows),
-        fill: 'none',
-        stroke: 'var(--ink-muted)',
-        'stroke-width': 1.6,
-        'stroke-dasharray': '5 4',
-        opacity: '0.65',
-      })
-    );
-  }
-
   svg.appendChild(
     svgEl('path', {
       d: pathOf(rows),
@@ -1457,14 +1441,12 @@ export function renderRetirementBridgeChart(container, model, { readoutEl = null
     left.className = 'muted';
     left.textContent = 'Hover anywhere along the curve to inspect pot balance & annual drawdown by age.';
     readoutEl.appendChild(left);
-    if (includeStatePension && withoutStatePension) {
-      const right = document.createElement('span');
-      right.className = 'muted num money-val';
-      right.textContent = withoutStatePension.depletedAge
-        ? `Dashed line (no State Pension): depletes at Age ${withoutStatePension.depletedAge}`
-        : `Dashed line (no State Pension): ${formatGBP(withoutStatePension.atChartEnd.pot)} at Age ${maxAge}`;
-      readoutEl.appendChild(right);
-    }
+    const right = document.createElement('span');
+    right.className = 'muted num money-val';
+    right.textContent = includeStatePension
+      ? `Includes ${formatGBP(statePensionAnnual)}/yr State Pension from Age ${statePensionAge}`
+      : 'State Pension excluded';
+    readoutEl.appendChild(right);
   };
   defaultReadout();
 
@@ -1500,7 +1482,11 @@ export function renderRetirementBridgeChart(container, model, { readoutEl = null
       const left = document.createElement('span');
       left.className = 'num money-val';
       left.style.fontWeight = '600';
-      left.textContent = `Age ${row.age} (${row.year}) · Pot: ${formatGBP(row.pot)}`;
+      const splitText =
+        scope === 'investable'
+          ? ` (Pensions ${formatGBP(row.pensionPot)} · Savings ${formatGBP(row.savingsPot)})`
+          : '';
+      left.textContent = `Age ${row.age} (${row.year}) · Pot: ${formatGBP(row.pot)}${splitText}`;
       const right = document.createElement('span');
       right.className = 'muted num money-val';
       right.textContent =

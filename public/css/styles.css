@@ -1276,6 +1276,85 @@
     line-height: 1.35;
   }
 
+  .milestone-breakdown {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    margin-top: 0.15rem;
+    padding-top: 0.35rem;
+    border-top: 1px solid var(--border-hairline);
+  }
+
+  .milestone-breakdown-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.76rem;
+    color: var(--ink-secondary);
+  }
+
+  .milestone-breakdown-row .money-val {
+    font-weight: 600;
+    color: var(--ink-primary);
+  }
+
+  .retirement-advanced {
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-sm);
+    background: var(--bg-subtle);
+  }
+
+  .retirement-advanced-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.6rem 0.75rem;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--ink-primary);
+  }
+
+  .retirement-advanced-summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .retirement-advanced-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .retirement-advanced-title::before {
+    content: '▸';
+    display: inline-block;
+    font-size: 0.72rem;
+    color: var(--ink-muted);
+    transition: transform 0.16s var(--ease-out);
+  }
+
+  .retirement-advanced[open] .retirement-advanced-title::before {
+    transform: rotate(90deg);
+  }
+
+  .retirement-advanced-meta {
+    font-size: 0.71rem;
+    font-weight: 500;
+    color: var(--ink-muted);
+    text-align: right;
+  }
+
+  .retirement-advanced-body {
+    padding: 0.75rem;
+    border-top: 1px solid var(--border-hairline);
+    background: var(--bg-elevated);
+    border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  }
+
   .income-mix-bar {
     display: flex;
     height: 14px;
