@@ -1,4 +1,4 @@
-# Net Wealth Dashboard (v0.1)
+# Net Wealth Dashboard (v0.2)
 
 A private, local-first Net Wealth & Retirement Planning Dashboard for tracking household savings, ISAs, general investments, pensions, properties, mortgages, and debts — without day-to-day expense tracking.
 
@@ -13,7 +13,7 @@ All data stays on your computer in `data/wealth-data.json`. There is no build st
 ![Dashboard Overview (Dark Mode)](docs/screenshots/overview-dark.png)
 
 <details>
-<summary><strong>View more screenshots (Planner, Properties & Debts)</strong></summary>
+<summary><strong>View more screenshots (Retirement, Properties &amp; Debt Strategy)</strong></summary>
 
 ### Retirement Planner
 ![2042 Retirement Planner (Dark Mode)](docs/screenshots/planner-dark.png)
@@ -21,8 +21,8 @@ All data stays on your computer in `data/wealth-data.json`. There is no build st
 ### Properties & Mortgages
 ![Properties & Mortgages (Dark Mode)](docs/screenshots/properties-dark.png)
 
-### Debts & Interest Tracking
-![Other Debts & Credit Cards (Dark Mode)](docs/screenshots/debts-dark.png)
+### Debts & Debt Strategy
+![Other Debts & Debt Strategy (Dark Mode)](docs/screenshots/debts-dark.png)
 
 </details>
 
