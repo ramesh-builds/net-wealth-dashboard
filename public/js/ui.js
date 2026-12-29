@@ -6,13 +6,17 @@ import {
   CATEGORY_META,
   DEBT_TYPE_META,
   OWNER_META,
+  addMonthsLabel,
+  computeDebtStrategies,
   computeProjections,
   computeSummary,
   formatGBP,
+  formatOwnerLabel,
   formatPercent,
   getAccountValue,
   getCurrencySymbol,
   getDebtMetrics,
+  getEffectiveMinPayment,
   getOwnerList,
   getPropertyMetrics,
   toNumber,
@@ -20,6 +24,7 @@ import {
 import {
   renderAllocationDonut,
   renderDebtInterestChart,
+  renderDebtPaydownChart,
   renderHistoryChart,
   renderProjectionChart,
 } from './charts.js';
@@ -350,7 +355,7 @@ export function renderOverview(container, state, actions) {
     const grossOwnerAssets = Math.max(1, dataOwner.pension + dataOwner.isa + dataOwner.gia + dataOwner.cash);
     return el('div', { class: 'card' }, [
       makeCardHeader(
-        `${meta.label}'s Portfolio`,
+        formatOwnerLabel(ownerKey, 'Portfolio'),
         dataOwner.otherDebts > 0
           ? 'Net of personal cards & loans'
           : 'Individual pensions, ISAs, investments & cash',
@@ -607,7 +612,7 @@ export function renderPortfolios(container, state, actions) {
 
     const groupLabel =
       ui.portfolioGroupBy === 'owner'
-        ? `${OWNER_META[key]?.label || key}'s Accounts`
+        ? formatOwnerLabel(key, 'Accounts')
         : CATEGORY_META[key]?.label || key;
 
     const groupSubtotalEl = el('div', {
@@ -1281,7 +1286,7 @@ export function renderHistory(container, state, actions) {
 }
 
 /* ============================================================================
- * VIEW 6: OTHER DEBTS & CREDIT CARDS
+ * VIEW 6: OTHER DEBTS & CREDIT CARDS (CONSOLIDATED TRACKER + DEBT STRATEGY)
  * ========================================================================== */
 export function renderDebts(container, state, actions) {
   container.replaceChildren();
@@ -1289,22 +1294,22 @@ export function renderDebts(container, state, actions) {
   const allDebts = data.debts || [];
   const visibleDebts = allDebts.filter((d) => !d.archived || ui.showArchivedDebts);
   const summary = computeSummary(data);
+  const selectedStrategy = ['avalanche', 'hybrid', 'snowball'].includes(ui.debtStrategy)
+    ? ui.debtStrategy
+    : 'avalanche';
+  const extraMonthly = Math.max(0, toNumber(ui.debtExtraMonthly, 0));
+  const analyticsTab = ['paydown', 'interest', 'side-by-side'].includes(ui.debtAnalyticsTab)
+    ? ui.debtAnalyticsTab
+    : 'paydown';
+  const currencySym = getCurrencySymbol();
 
-  const sortToggle = el('div', { class: 'segmented', role: 'group', 'aria-label': 'Sort debts by' }, [
-    el('button', {
-      type: 'button',
-      'aria-pressed': String(ui.debtSortMode === 'owner'),
-      text: 'By Owner',
-      onClick: () => actions.setDebtSortMode('owner'),
-    }),
-    el('button', {
-      type: 'button',
-      'aria-pressed': String(ui.debtSortMode === 'interest'),
-      text: 'Highest Interest First',
-      onClick: () => actions.setDebtSortMode('interest'),
-    }),
-  ]);
+  const plural = (count, singular, pluralWord) =>
+    `${count} ${count === 1 ? singular : pluralWord || `${singular}s`}`;
 
+  const strategyTitle = (key) =>
+    key === 'hybrid' ? 'Hybrid' : key === 'snowball' ? 'Snowball' : 'Avalanche';
+
+  // Header Toolbar (no redundant sort toggle — cards auto-order by selected strategy)
   container.appendChild(
     el('div', { class: 'toolbar' }, [
       el('div', { class: 'toolbar-left' }, [
@@ -1313,12 +1318,11 @@ export function renderDebts(container, state, actions) {
           el('p', {
             class: 'secondary',
             style: { fontSize: '0.84rem' },
-            text: 'Track credit cards, personal loans, APR %, and indicative interest cost for each of us.',
+            text: 'Track credit cards, personal loans, APR %, and model illustrative payoff strategies.',
           }),
         ]),
       ]),
       el('div', { class: 'toolbar-right' }, [
-        sortToggle,
         el('button', {
           type: 'button',
           class: 'btn btn-ghost btn-sm',
@@ -1336,7 +1340,9 @@ export function renderDebts(container, state, actions) {
     ])
   );
 
-  // Top 4 KPI Summary Strip
+  let strategies = computeDebtStrategies(allDebts, extraMonthly);
+
+  // Row 1: Top 4 KPI Summary Strip
   const totalDebtEl = el('div', {
     class: 'mini-stat-value money-val text-danger',
     id: 'debt-kpi-total',
@@ -1350,22 +1356,27 @@ export function renderDebts(container, state, actions) {
   const monthIntEl = el('div', {
     class: 'mini-stat-value money-val text-warn',
     id: 'debt-kpi-monthly-interest',
-    text: formatGBP(summary.totalMonthlyDebtInterest, { decimals: 2 }),
+    text: `${formatGBP(summary.totalMonthlyDebtInterest, { decimals: 2 })} / mo`,
   });
-  const yearIntEl = el('div', {
-    class: 'mini-stat-value money-val text-danger',
-    id: 'debt-kpi-annual-interest',
-    text: formatGBP(summary.totalAnnualDebtInterest),
-  });
-  const dailyIntEl = el('div', {
+  const yearDailyIntEl = el('div', {
     class: 'mini-stat-note money-val',
-    id: 'debt-kpi-daily-interest',
-    text: `~${formatGBP(summary.totalAnnualDebtInterest / 365, { decimals: 2 })} / day`,
+    id: 'debt-kpi-annual-interest',
+    text: `${formatGBP(summary.totalAnnualDebtInterest)}/yr · ~${formatGBP(summary.totalAnnualDebtInterest / 365, { decimals: 2 })}/day`,
   });
   const weightedAprEl = el('div', {
     class: 'mini-stat-value num',
     id: 'debt-kpi-weighted-apr',
     text: formatPercent(summary.weightedDebtApr, { decimals: 2 }),
+  });
+  const debtFreeValEl = el('div', {
+    class: 'mini-stat-value money-val text-good',
+    id: 'debt-kpi-debt-free',
+    text: strategies.hasDebts ? strategies[selectedStrategy].debtFreeDate : 'Debt-free',
+  });
+  const debtFreeNoteEl = el('div', {
+    class: 'mini-stat-note money-val',
+    id: 'debt-kpi-debt-free-note',
+    text: 'No active debt balances',
   });
 
   container.appendChild(
@@ -1376,118 +1387,406 @@ export function renderDebts(container, state, actions) {
         totalCountEl,
       ]),
       el('div', { class: 'mini-stat' }, [
-        el('div', { class: 'eyebrow', text: 'Indicative Interest / Month' }),
+        el('div', { class: 'eyebrow', text: 'Indicative Interest' }),
         monthIntEl,
-        el('div', { class: 'mini-stat-note', text: 'Estimated monthly interest burn' }),
-      ]),
-      el('div', { class: 'mini-stat' }, [
-        el('div', { class: 'eyebrow', text: 'Indicative Interest / Year' }),
-        yearIntEl,
-        dailyIntEl,
+        yearDailyIntEl,
       ]),
       el('div', { class: 'mini-stat' }, [
         el('div', { class: 'eyebrow', text: 'Weighted Average APR' }),
         weightedAprEl,
         el('div', { class: 'mini-stat-note', text: 'Balance-weighted across active debts' }),
       ]),
+      el('div', { class: 'mini-stat' }, [
+        el('div', { class: 'eyebrow', text: 'Projected Debt-Free' }),
+        debtFreeValEl,
+        debtFreeNoteEl,
+      ]),
     ])
   );
 
-  // Per-Person Breakdown (dynamic for configured household members)
+  // Row 2: Compact Household Debt Split Strip
   const debtOwnerIds = getOwnerList(data);
-  const personCards = debtOwnerIds.map((ownerKey) => {
-    const meta = OWNER_META[ownerKey] || { label: ownerKey, colorVar: 'var(--owner-joint)' };
-    const info = summary.debtsByOwner[ownerKey] || { balance: 0, monthlyInterest: 0, annualInterest: 0, weightedApr: 0 };
-    const sharePct = summary.totalOtherDebts > 0 ? (info.balance / summary.totalOtherDebts) * 100 : 0;
-
-    const balEl = el('div', {
-      class: 'serif-heading money-val',
-      style: { fontSize: '1.35rem' },
-      'data-debt-owner-bal': ownerKey,
-      text: formatGBP(info.balance),
-    });
-    const shareEl = el('span', {
-      class: 'badge num',
-      'data-debt-owner-share': ownerKey,
-      text: `${formatPercent(sharePct, { decimals: 0 })} of debt`,
-    });
-    const moEl = el('span', {
-      class: 'money-val num text-warn',
-      style: { fontWeight: '700' },
-      'data-debt-owner-mo': ownerKey,
-      text: `${formatGBP(info.monthlyInterest, { decimals: 2 })} / mo`,
-    });
-    const yrEl = el('span', {
-      class: 'money-val num',
-      style: { fontWeight: '600' },
-      'data-debt-owner-yr': ownerKey,
-      text: `${formatGBP(info.annualInterest)} / yr`,
-    });
-    const aprEl = el('span', {
-      class: 'num',
-      style: { fontWeight: '600' },
-      'data-debt-owner-apr': ownerKey,
-      text: formatPercent(info.weightedApr, { decimals: 1 }),
-    });
-    const barEl = el('div', {
-      class: 'bar-fill',
-      'data-debt-owner-bar': ownerKey,
-      style: { width: `${sharePct}%`, background: meta.colorVar },
-    });
-
-    return el('div', { class: 'debt-person-card', style: { '--person-color': meta.colorVar } }, [
-      el('div', { class: 'flex-between' }, [
-        el('div', {}, [
-          el('div', { class: 'eyebrow', text: `${meta.label}'s Debts` }),
-          balEl,
-        ]),
-        shareEl,
-      ]),
-      el('div', { class: 'bar-track' }, [barEl]),
-      el('div', { class: 'stack-sm', style: { fontSize: '0.82rem' } }, [
-        el('div', { class: 'flex-between' }, [
-          el('span', { class: 'secondary', text: 'Indicative Monthly Interest' }),
-          moEl,
-        ]),
-        el('div', { class: 'flex-between' }, [
-          el('span', { class: 'secondary', text: 'Indicative Annual Interest' }),
-          yrEl,
-        ]),
-        el('div', { class: 'flex-between' }, [
-          el('span', { class: 'secondary', text: 'Weighted APR' }),
-          aprEl,
-        ]),
-      ]),
-    ]);
+  const splitBarEl = el('div', { class: 'stacked-bar', style: { height: '10px' } });
+  const splitTilesHost = el('div', {
+    class: `debt-split-grid${debtOwnerIds.length === 2 ? ' is-two' : ''}`,
   });
 
-  container.appendChild(el('div', { class: debtOwnerIds.length === 2 ? 'grid-2' : 'grid-3' }, personCards));
+  const renderOwnershipSplit = (latestSummary) => {
+    splitBarEl.replaceChildren();
+    splitTilesHost.replaceChildren();
+    debtOwnerIds.forEach((ownerKey) => {
+      const meta = OWNER_META[ownerKey] || { label: ownerKey, colorVar: 'var(--owner-joint)' };
+      const info = latestSummary.debtsByOwner[ownerKey] || {
+        balance: 0,
+        monthlyInterest: 0,
+        annualInterest: 0,
+        weightedApr: 0,
+      };
+      const sharePct = latestSummary.totalOtherDebts > 0 ? (info.balance / latestSummary.totalOtherDebts) * 100 : 0;
 
-  // Visual Debt & Interest Chart Card
-  const chartHost = el('div', { class: 'chart-wrap', style: { minHeight: '160px' } });
-  const chartModeToggle = el('div', { class: 'segmented' }, [
+      if (sharePct > 0) {
+        splitBarEl.appendChild(
+          el('div', {
+            class: 'stacked-seg',
+            style: { width: `${sharePct}%`, background: meta.colorVar },
+            title: `${formatOwnerLabel(ownerKey, 'Debts')}: ${formatGBP(info.balance)} (${formatPercent(sharePct, { decimals: 0 })})`,
+          })
+        );
+      }
+
+      splitTilesHost.appendChild(
+        el('div', { class: 'debt-split-tile' }, [
+          el('div', { class: 'flex-row', style: { minWidth: '0' } }, [
+            el('span', { class: 'debt-split-dot', style: { background: meta.colorVar } }),
+            el('div', { style: { minWidth: '0' } }, [
+              el('div', { style: { fontWeight: '600' }, text: formatOwnerLabel(ownerKey, 'Debts') }),
+              el('div', {
+                class: 'muted money-val num',
+                style: { fontSize: '0.73rem' },
+                text: `${formatGBP(info.monthlyInterest, { decimals: 2 })}/mo · ${formatPercent(info.weightedApr, { decimals: 1 })} APR`,
+              }),
+            ]),
+          ]),
+          el('div', { style: { textAlign: 'right', flexShrink: '0' } }, [
+            el('div', { class: 'money-val num', style: { fontWeight: '700' }, text: formatGBP(info.balance) }),
+            el('div', { class: 'muted num', style: { fontSize: '0.73rem' }, text: formatPercent(sharePct, { decimals: 0 }) }),
+          ]),
+        ])
+      );
+    });
+  };
+
+  renderOwnershipSplit(summary);
+
+  container.appendChild(
+    el('div', { class: 'card stack-sm' }, [
+      el('div', { class: 'flex-between', style: { flexWrap: 'wrap', gap: '0.5rem' } }, [
+        el('div', { class: 'eyebrow', text: 'Household Debt Split' }),
+        el('div', {
+          class: 'muted',
+          style: { fontSize: '0.76rem' },
+          text: 'Share of balances, monthly interest burn & weighted APR by owner',
+        }),
+      ]),
+      splitBarEl,
+      splitTilesHost,
+    ])
+  );
+
+  // Row 3: 2-Column Payoff Strategy Studio + Unified Analytics Card
+  const summaryBoxHost = el('div', { class: 'debt-summary-box' });
+  const estNoteEl = el('p', {
+    class: 'muted',
+    style: { fontSize: '0.74rem', lineHeight: '1.45' },
+    hidden: !strategies.hasEstimatedMin,
+    text: `* Accounts marked (est.) have no saved monthly payment; an illustrative minimum of 2.5% of balance (min ${currencySym}25) is used.`,
+  });
+  const strategyCardsHost = el('div', { class: 'strategy-cards-grid' });
+  const analyticsBodyHost = el('div', { class: 'chart-wrap', style: { minHeight: '190px' } });
+  const analyticsTitleEl = el('h3', { class: 'card-title' });
+  const analyticsSubEl = el('p', { class: 'card-subtitle' });
+
+  const extraNumInput = el('input', {
+    type: 'number',
+    min: '0',
+    max: '10000',
+    step: '25',
+    value: extraMonthly,
+    class: 'input input-money input-has-prefix',
+    style: { width: '110px', paddingTop: '0.35rem', paddingBottom: '0.35rem' },
+    'aria-label': 'Extra monthly overpayment amount',
+  });
+  const extraRangeInput = el('input', {
+    type: 'range',
+    min: '0',
+    max: '1500',
+    step: '25',
+    value: Math.min(1500, extraMonthly),
+    class: 'range-slider',
+    'aria-label': 'Extra monthly overpayment slider',
+  });
+
+  const analyticsTabToggle = el('div', { class: 'segmented', role: 'group', 'aria-label': 'Debt analytics view' }, [
     el('button', {
       type: 'button',
-      'aria-pressed': String(ui.debtChartMode !== 'balance'),
-      text: 'Annual Interest (£/yr)',
-      onClick: () => actions.setDebtChartMode('interest'),
+      'aria-pressed': String(analyticsTab === 'paydown'),
+      text: 'Paydown Curve',
+      onClick: () => actions.setDebtAnalyticsTab('paydown'),
     }),
     el('button', {
       type: 'button',
-      'aria-pressed': String(ui.debtChartMode === 'balance'),
-      text: 'Outstanding Balance (£)',
-      onClick: () => actions.setDebtChartMode('balance'),
+      'aria-pressed': String(analyticsTab === 'interest'),
+      text: 'Interest Cost',
+      onClick: () => actions.setDebtAnalyticsTab('interest'),
+    }),
+    el('button', {
+      type: 'button',
+      'aria-pressed': String(analyticsTab === 'side-by-side'),
+      text: 'Side-by-Side',
+      onClick: () => actions.setDebtAnalyticsTab('side-by-side'),
     }),
   ]);
 
+  const cardAllocUpdaters = [];
+
+  const renderStrategySection = () => {
+    const curExtra = Math.max(0, toNumber(state.ui.debtExtraMonthly, 0));
+    strategies = computeDebtStrategies(state.data.debts || [], curExtra);
+    const activeSim = strategies[selectedStrategy];
+    const savedVsMin = Math.max(0, strategies.baseline.totalInterest - activeSim.totalInterest);
+
+    // Sync KPI #4 (Projected Debt-Free)
+    if (!strategies.hasDebts) {
+      debtFreeValEl.textContent = 'Debt-free';
+      debtFreeNoteEl.textContent = 'No active debt balances';
+    } else {
+      debtFreeValEl.textContent = activeSim.debtFreeDate;
+      debtFreeNoteEl.textContent = `${strategyTitle(selectedStrategy)}${
+        savedVsMin >= 1
+          ? ` · ${formatGBP(savedVsMin)} less interest`
+          : ` · ${plural(activeSim.months, 'month')}`
+      }`;
+    }
+
+    // Symmetrical Comparison Summary (covers Avalanche, Hybrid, Snowball)
+    summaryBoxHost.replaceChildren();
+    summaryBoxHost.appendChild(
+      el('div', { style: { fontWeight: '700', color: 'var(--ink-primary)' }, text: 'Comparison Summary' })
+    );
+    if (!strategies.hasDebts) {
+      summaryBoxHost.appendChild(
+        el('p', {
+          class: 'secondary',
+          style: { marginTop: '0.35rem' },
+          text: 'Add a credit card or loan below to compare Avalanche, Hybrid, and Snowball timelines.',
+        })
+      );
+    } else {
+      const hyDiff = Math.max(0, strategies.hybrid.totalInterest - strategies.avalanche.totalInterest);
+      const snDiff = Math.max(0, strategies.snowball.totalInterest - strategies.avalanche.totalInterest);
+      const interestLine = el('li', { class: 'num money-val' }, [
+        el('strong', { text: 'Total interest: ' }),
+        `Avalanche ${formatGBP(strategies.avalanche.totalInterest)} · Hybrid ${formatGBP(strategies.hybrid.totalInterest)}${
+          hyDiff >= 1 ? ` (+${formatGBP(hyDiff)})` : ''
+        } · Snowball ${formatGBP(strategies.snowball.totalInterest)}${snDiff >= 1 ? ` (+${formatGBP(snDiff)})` : ''}.`,
+      ]);
+      const firstWinLine = el('li', { class: 'num' }, [
+        el('strong', { text: 'First debt cleared: ' }),
+        `Snowball & Hybrid in month ${strategies.snowball.firstWinMonth} (${strategies.snowball.firstWinName}) vs. month ${strategies.avalanche.firstWinMonth} under Avalanche.`,
+      ]);
+      summaryBoxHost.appendChild(el('ul', { class: 'debt-summary-list' }, [interestLine, firstWinLine]));
+    }
+
+    estNoteEl.hidden = !strategies.hasEstimatedMin;
+
+    // 3 Strategy Cards (clean: title + method, Debt-free + Total interest, zero extra badges)
+    const stratDefs = [
+      { key: 'avalanche', title: 'Avalanche', sub: 'Highest APR first', sim: strategies.avalanche },
+      { key: 'hybrid', title: 'Hybrid', sub: 'One quick win, then highest APR', sim: strategies.hybrid },
+      { key: 'snowball', title: 'Snowball', sub: 'Smallest balance first', sim: strategies.snowball },
+    ];
+
+    strategyCardsHost.replaceChildren(
+      ...stratDefs.map((d) => {
+        const isSel = selectedStrategy === d.key;
+        const saved = Math.max(0, strategies.baseline.totalInterest - d.sim.totalInterest);
+        const monthsSaved = Math.max(0, strategies.baseline.months - d.sim.months);
+        return el(
+          'button',
+          {
+            type: 'button',
+            class: `strategy-card${isSel ? ' is-selected' : ''}`,
+            'aria-pressed': String(isSel),
+            onClick: () => actions.setDebtStrategy(d.key),
+          },
+          [
+            el('div', {}, [
+              el('div', { class: 'serif-heading', style: { fontSize: '1rem' }, text: d.title }),
+              el('div', { class: 'muted', style: { fontSize: '0.75rem', marginTop: '0.15rem' }, text: d.sub }),
+            ]),
+            el('div', { class: 'strategy-card-metrics' }, [
+              el('div', {}, [
+                el('div', { class: 'muted', style: { fontSize: '0.72rem' }, text: 'Debt-free' }),
+                el('div', {
+                  class: 'strategy-metric-val num',
+                  text: strategies.hasDebts ? d.sim.debtFreeDate : '—',
+                }),
+                el('div', {
+                  class: 'text-good num',
+                  style: { fontSize: '0.72rem' },
+                  text: !strategies.hasDebts
+                    ? 'No balances'
+                    : monthsSaved > 0
+                      ? `${plural(monthsSaved, 'month')} earlier`
+                      : plural(d.sim.months, 'month'),
+                }),
+              ]),
+              el('div', {}, [
+                el('div', { class: 'muted', style: { fontSize: '0.72rem' }, text: 'Total interest' }),
+                el('div', {
+                  class: 'strategy-metric-val money-val num',
+                  text: strategies.hasDebts ? formatGBP(d.sim.totalInterest) : formatGBP(0),
+                }),
+                el('div', {
+                  class: 'text-good money-val num',
+                  style: { fontSize: '0.72rem' },
+                  text: !strategies.hasDebts ? '—' : saved >= 1 ? `${formatGBP(saved)} less` : 'Baseline',
+                }),
+              ]),
+            ]),
+          ]
+        );
+      })
+    );
+
+    // Unified Analytics Body
+    if (analyticsTab === 'paydown') {
+      analyticsTitleEl.textContent = 'Projected Balance Paydown';
+      analyticsSubEl.textContent = 'Solid: selected strategy · Faded: other strategies · Dashed: minimums only';
+      renderDebtPaydownChart(analyticsBodyHost, strategies, { selected: selectedStrategy });
+    } else if (analyticsTab === 'interest') {
+      analyticsTitleEl.textContent = 'Interest Cost & Debt Comparison';
+      analyticsSubEl.textContent = 'Colour-coded by owner — spot high-APR interest drain at a glance';
+      const subToggle = el('div', { class: 'flex-row', style: { justifyContent: 'flex-end', marginBottom: '0.5rem' } }, [
+        el('div', { class: 'segmented' }, [
+          el('button', {
+            type: 'button',
+            'aria-pressed': String(ui.debtChartMode !== 'balance'),
+            text: `Annual Interest (${currencySym}/yr)`,
+            onClick: () => actions.setDebtChartMode('interest'),
+          }),
+          el('button', {
+            type: 'button',
+            'aria-pressed': String(ui.debtChartMode === 'balance'),
+            text: `Outstanding Balance (${currencySym})`,
+            onClick: () => actions.setDebtChartMode('balance'),
+          }),
+        ]),
+      ]);
+      const barHost = el('div', { class: 'chart-wrap', style: { minHeight: '160px' } });
+      analyticsBodyHost.replaceChildren(subToggle, barHost);
+      renderDebtInterestChart(barHost, state.data.debts || [], {
+        mode: ui.debtChartMode === 'balance' ? 'balance' : 'interest',
+      });
+    } else {
+      analyticsTitleEl.textContent = 'Side-by-Side Strategy Comparison';
+      analyticsSubEl.textContent = 'Estimated payoff date and projected interest per debt across all 3 strategies';
+      analyticsBodyHost.replaceChildren();
+      if (!strategies.hasDebts) {
+        analyticsBodyHost.appendChild(
+          el('div', { class: 'chart-empty', text: 'Add a debt balance to compare per-account payoff timelines.' })
+        );
+      } else {
+        const activeList = (state.data.debts || []).filter((d) => !d.archived && toNumber(d.balance, 0) > 0);
+        const rows = activeList.map((d) => {
+          const av = strategies.avalanche.byId[d.id];
+          const hy = strategies.hybrid.byId[d.id];
+          const sn = strategies.snowball.byId[d.id];
+          const fmtCell = (item) =>
+            !item ? '—' : `${item.paidMonth ? addMonthsLabel(item.paidMonth) : '30+ yrs'} · ${formatGBP(item.totalInterest)}`;
+          return el('tr', {}, [
+            el('td', {}, [
+              el('span', { style: { fontWeight: '600' }, text: d.name }),
+              el('span', { class: 'muted', text: ` (${toNumber(d.apr, 0).toFixed(1)}%)` }),
+            ]),
+            el('td', { class: 'text-right num money-val', text: fmtCell(av) }),
+            el('td', { class: 'text-right num money-val', text: fmtCell(hy) }),
+            el('td', { class: 'text-right num money-val', text: fmtCell(sn) }),
+          ]);
+        });
+        rows.push(
+          el('tr', { style: { background: 'var(--bg-subtle)', fontWeight: '700' } }, [
+            el('td', { text: 'Combined Total' }),
+            el('td', {
+              class: 'text-right num money-val',
+              text: `${strategies.avalanche.debtFreeDate} · ${formatGBP(strategies.avalanche.totalInterest)}`,
+            }),
+            el('td', {
+              class: 'text-right num money-val',
+              text: `${strategies.hybrid.debtFreeDate} · ${formatGBP(strategies.hybrid.totalInterest)}`,
+            }),
+            el('td', {
+              class: 'text-right num money-val',
+              text: `${strategies.snowball.debtFreeDate} · ${formatGBP(strategies.snowball.totalInterest)}`,
+            }),
+          ])
+        );
+        analyticsBodyHost.appendChild(
+          el('div', { class: 'table-wrap' }, [
+            el('table', { class: 'data-table' }, [
+              el('thead', {}, [
+                el('tr', {}, [
+                  el('th', { text: 'Debt Account' }),
+                  el('th', { class: 'text-right', text: 'Avalanche' }),
+                  el('th', { class: 'text-right', text: 'Hybrid' }),
+                  el('th', { class: 'text-right', text: 'Snowball' }),
+                ]),
+              ]),
+              el('tbody', {}, rows),
+            ]),
+          ])
+        );
+      }
+    }
+
+    cardAllocUpdaters.forEach((fn) => fn(strategies));
+  };
+
+  extraRangeInput.addEventListener('input', (e) => {
+    const val = Math.max(0, toNumber(e.target.value, 0));
+    extraNumInput.value = val;
+    actions.setDebtExtraMonthly(val);
+    renderStrategySection();
+  });
+
+  extraNumInput.addEventListener('change', (e) => {
+    const val = Math.max(0, Math.min(10000, toNumber(e.target.value, 0)));
+    extraNumInput.value = val;
+    extraRangeInput.value = Math.min(1500, val);
+    actions.setDebtExtraMonthly(val);
+    renderStrategySection();
+  });
+
+  const studioControlsCard = el('div', { class: 'card stack-md' }, [
+    el('div', {}, [
+      el('h3', { class: 'card-title', text: 'Payoff Strategy Studio' }),
+      el('p', { class: 'card-subtitle', text: 'Model extra monthly overpayments across strategies' }),
+    ]),
+    el('div', { class: 'stack-sm' }, [
+      el('div', { class: 'flex-between', style: { gap: '0.5rem' } }, [
+        el('label', { class: 'field-label', text: 'Extra Monthly Payment' }),
+        el('div', { class: 'currency-input-wrap' }, [
+          el('span', { class: 'currency-prefix', text: currencySym }),
+          extraNumInput,
+        ]),
+      ]),
+      extraRangeInput,
+      el('div', { class: 'flex-between muted num', style: { fontSize: '0.73rem' } }, [
+        el('span', { text: `${currencySym}0 (Minimums only)` }),
+        el('span', { text: `${currencySym}750` }),
+        el('span', { text: `${currencySym}1,500` }),
+      ]),
+    ]),
+    summaryBoxHost,
+    estNoteEl,
+    el('p', {
+      class: 'debt-disclaimer',
+      text: 'Illustrative calculations only — not financial advice. Assumes constant APRs and timely minimum payments.',
+    }),
+  ]);
+
+  const analyticsCard = el('div', { class: 'card stack-sm' }, [
+    el('div', { class: 'card-header', style: { marginBottom: '0.5rem', flexWrap: 'wrap' } }, [
+      el('div', {}, [analyticsTitleEl, analyticsSubEl]),
+      analyticsTabToggle,
+    ]),
+    analyticsBodyHost,
+  ]);
+
   container.appendChild(
-    el('div', { class: 'card' }, [
-      makeCardHeader(
-        'Interest Cost & Debt Comparison',
-        'Colour-coded by owner — spot high-APR interest drain at a glance',
-        chartModeToggle
-      ),
-      chartHost,
+    el('div', { class: 'grid-planner' }, [
+      studioControlsCard,
+      el('div', { class: 'stack-md' }, [strategyCardsHost, analyticsCard]),
     ])
   );
 
@@ -1495,34 +1794,14 @@ export function renderDebts(container, state, actions) {
     const latest = computeSummary(state.data);
     totalDebtEl.textContent = formatGBP(latest.totalOtherDebts);
     totalCountEl.textContent = `${latest.counts.debts} active card${latest.counts.debts === 1 ? '' : 's'} / loan${latest.counts.debts === 1 ? '' : 's'}`;
-    monthIntEl.textContent = formatGBP(latest.totalMonthlyDebtInterest, { decimals: 2 });
-    yearIntEl.textContent = formatGBP(latest.totalAnnualDebtInterest);
-    dailyIntEl.textContent = `~${formatGBP(latest.totalAnnualDebtInterest / 365, { decimals: 2 })} / day`;
+    monthIntEl.textContent = `${formatGBP(latest.totalMonthlyDebtInterest, { decimals: 2 })} / mo`;
+    yearDailyIntEl.textContent = `${formatGBP(latest.totalAnnualDebtInterest)}/yr · ~${formatGBP(latest.totalAnnualDebtInterest / 365, { decimals: 2 })}/day`;
     weightedAprEl.textContent = formatPercent(latest.weightedDebtApr, { decimals: 2 });
-
-    debtOwnerIds.forEach((ownerKey) => {
-      const info = latest.debtsByOwner[ownerKey] || { balance: 0, monthlyInterest: 0, annualInterest: 0, weightedApr: 0 };
-      const pct = latest.totalOtherDebts > 0 ? (info.balance / latest.totalOtherDebts) * 100 : 0;
-      const b = container.querySelector(`[data-debt-owner-bal="${ownerKey}"]`);
-      const s = container.querySelector(`[data-debt-owner-share="${ownerKey}"]`);
-      const m = container.querySelector(`[data-debt-owner-mo="${ownerKey}"]`);
-      const y = container.querySelector(`[data-debt-owner-yr="${ownerKey}"]`);
-      const a = container.querySelector(`[data-debt-owner-apr="${ownerKey}"]`);
-      const bar = container.querySelector(`[data-debt-owner-bar="${ownerKey}"]`);
-      if (b) b.textContent = formatGBP(info.balance);
-      if (s) s.textContent = `${formatPercent(pct, { decimals: 0 })} of debt`;
-      if (m) m.textContent = `${formatGBP(info.monthlyInterest, { decimals: 2 })} / mo`;
-      if (y) y.textContent = `${formatGBP(info.annualInterest)} / yr`;
-      if (a) a.textContent = formatPercent(info.weightedApr, { decimals: 1 });
-      if (bar) bar.style.width = `${pct}%`;
-    });
-
-    renderDebtInterestChart(chartHost, state.data.debts || [], {
-      mode: ui.debtChartMode === 'balance' ? 'balance' : 'interest',
-    });
+    renderOwnershipSplit(latest);
+    renderStrategySection();
   };
 
-  // Debt Cards List
+  // Row 4: Unified Cards & Loans List (auto-ordered by selected strategy)
   if (visibleDebts.length === 0) {
     container.appendChild(
       el('div', { class: 'card' }, [
@@ -1531,7 +1810,7 @@ export function renderDebts(container, state, actions) {
             el('h3', { class: 'card-title', text: 'No credit cards or other debts added yet' }),
             el('p', {
               class: 'card-subtitle',
-              text: 'Add any credit card, personal loan, or car finance to see indicative monthly & annual interest by household member.',
+              text: 'Add any credit card, personal loan, or car finance to see indicative monthly & annual interest and compare payoff strategies.',
             }),
           ]),
           el('button', {
@@ -1544,18 +1823,59 @@ export function renderDebts(container, state, actions) {
       ])
     );
   } else {
+    const activeSim = strategies[selectedStrategy];
+    const orderedDebts = [...visibleDebts].sort((a, b) => {
+      if (a.archived !== b.archived) return a.archived ? 1 : -1;
+      const ra = activeSim.rankById[a.id] ?? 999;
+      const rb = activeSim.rankById[b.id] ?? 999;
+      if (ra !== rb) return ra - rb;
+      return getDebtMetrics(b).indicativeAnnualInterest - getDebtMetrics(a).indicativeAnnualInterest;
+    });
+
     const buildDebtCard = (debt) => {
       const m = getDebtMetrics(debt);
       const ownerMeta = OWNER_META[debt.owner] || OWNER_META.joint;
       const typeMeta = DEBT_TYPE_META[debt.debtType] || DEBT_TYPE_META.other;
 
+      const rankBadge = el('span', { class: 'debt-rank-badge num', text: '—' });
       const aprBadge = el('span', {
         class: `apr-pill apr-pill-${m.severity}`,
         text: m.apr === 0 ? '0% Promo APR' : `${m.apr.toFixed(1)}% APR`,
       });
-
       const calloutBox = el('div', { class: `debt-interest-callout${m.apr === 0 ? ' is-zero' : ''}` });
       const paymentBreakdownHost = el('div', { class: 'stack-sm' });
+      const allocFooterEl = el('div', { class: 'debt-alloc-footer' });
+
+      const syncAllocFooter = (latestStrategies) => {
+        const sim = latestStrategies[selectedStrategy];
+        const rank = sim.rankById[debt.id];
+        if (debt.archived || !rank) {
+          rankBadge.hidden = true;
+          allocFooterEl.hidden = true;
+          return;
+        }
+        rankBadge.hidden = false;
+        rankBadge.textContent = `#${rank}`;
+        rankBadge.className = `debt-rank-badge num${rank === 1 ? ' is-top' : ''}`;
+
+        const minInfo = getEffectiveMinPayment(debt);
+        const alloc = sim.month1Alloc[debt.id] || minInfo.amount;
+        const extra = Math.max(0, alloc - minInfo.amount);
+        const simItem = sim.byId[debt.id];
+        const clearedLabel = simItem?.paidMonth ? `Cleared ${addMonthsLabel(simItem.paidMonth)}` : '30+ yrs';
+
+        allocFooterEl.hidden = false;
+        allocFooterEl.replaceChildren(
+          el('div', { class: 'num money-val' }, [
+            el('span', { class: 'muted', text: `Month 1 target${minInfo.estimated ? ' (est. min)' : ''}: ` }),
+            el('strong', { text: `${formatGBP(alloc)}/mo` }),
+            extra >= 1
+              ? el('span', { class: 'text-good', style: { fontWeight: '700', marginLeft: '0.35rem' }, text: `(+${formatGBP(extra)} extra)` })
+              : null,
+          ]),
+          el('div', { class: 'num', style: { fontWeight: '600' }, text: clearedLabel })
+        );
+      };
 
       const syncCardMetrics = () => {
         const latest = getDebtMetrics(debt);
@@ -1590,7 +1910,7 @@ export function renderDebts(container, state, actions) {
         if (latest.utilizationPct !== null) {
           paymentBreakdownHost.appendChild(
             el('div', { class: 'flex-between', style: { fontSize: '0.78rem' } }, [
-              el('span', { class: 'secondary', text: 'Credit Limit Utilization' }),
+              el('span', { class: 'secondary', text: 'Credit Limit Utilisation' }),
               el('span', {
                 class: `num money-val ${latest.utilizationPct > 75 ? 'text-danger' : latest.utilizationPct > 30 ? 'text-warn' : 'text-good'}`,
                 style: { fontWeight: '700' },
@@ -1633,6 +1953,8 @@ export function renderDebts(container, state, actions) {
       };
 
       syncCardMetrics();
+      syncAllocFooter(strategies);
+      cardAllocUpdaters.push(syncAllocFooter);
 
       const balInput = el('input', {
         type: 'number',
@@ -1677,6 +1999,7 @@ export function renderDebts(container, state, actions) {
         el('div', { class: 'flex-between' }, [
           el('div', {}, [
             el('div', { class: 'flex-row', style: { flexWrap: 'wrap' } }, [
+              rankBadge,
               el('h3', { class: 'card-title', text: debt.name }),
               el('span', { class: 'badge', text: ownerMeta.label }),
               el('span', { class: 'badge', text: typeMeta.label }),
@@ -1702,7 +2025,7 @@ export function renderDebts(container, state, actions) {
           el('div', { class: 'field' }, [
             el('label', { class: 'field-label', text: 'Outstanding Balance' }),
             el('div', { class: 'currency-input-wrap' }, [
-              el('span', { class: 'currency-prefix', text: '£' }),
+              el('span', { class: 'currency-prefix', text: currencySym }),
               balInput,
             ]),
           ]),
@@ -1716,31 +2039,30 @@ export function renderDebts(container, state, actions) {
         ]),
         calloutBox,
         paymentBreakdownHost,
+        allocFooterEl,
       ]);
     };
 
-    if (ui.debtSortMode === 'interest') {
-      const sorted = [...visibleDebts].sort(
-        (a, b) => getDebtMetrics(b).indicativeAnnualInterest - getDebtMetrics(a).indicativeAnnualInterest
-      );
-      container.appendChild(el('div', { class: 'grid-2' }, sorted.map(buildDebtCard)));
-    } else {
-      for (const ownerKey of debtOwnerIds) {
-        const ownerDebts = visibleDebts.filter((d) => d.owner === ownerKey);
-        if (ownerDebts.length === 0) continue;
-        container.appendChild(
-          el('div', { class: 'stack-sm' }, [
-            el('div', { class: 'eyebrow', text: `${OWNER_META[ownerKey].label}'s Cards & Loans (${ownerDebts.length})` }),
-            el('div', { class: 'grid-2' }, ownerDebts.map(buildDebtCard)),
-          ])
-        );
-      }
-    }
+    const activeCount = orderedDebts.filter((d) => !d.archived && toNumber(d.balance, 0) > 0).length;
+    container.appendChild(
+      el('div', { class: 'stack-sm' }, [
+        el('div', {}, [
+          el('h3', { class: 'serif-heading', style: { fontSize: '1.15rem' }, text: 'Your Cards & Loans' }),
+          el('p', {
+            class: 'secondary',
+            style: { fontSize: '0.82rem' },
+            text:
+              activeCount > 0
+                ? `Ordered by your selected ${strategyTitle(selectedStrategy)} strategy (#1–#${activeCount}) — edit balances or APRs inline to recalculate live.`
+                : 'Manage archived or zero-balance cards and loans below.',
+          }),
+        ]),
+        el('div', { class: 'grid-2' }, orderedDebts.map(buildDebtCard)),
+      ])
+    );
   }
 
   requestAnimationFrame(() => {
-    renderDebtInterestChart(chartHost, allDebts, {
-      mode: ui.debtChartMode === 'balance' ? 'balance' : 'interest',
-    });
+    renderStrategySection();
   });
 }

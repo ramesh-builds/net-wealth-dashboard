@@ -531,6 +531,201 @@ export function computeProjections(data, plannerOverrides = {}) {
 }
 
 /**
+ * Grammatically sound owner heading (e.g. "Joint Debts", "Vicky's Debts").
+ */
+export function formatOwnerLabel(ownerKey, noun, ownerMeta = OWNER_META) {
+  const label = ownerMeta?.[ownerKey]?.label || ownerKey;
+  if (ownerKey === 'joint' || String(label).toLowerCase() === 'joint') {
+    return `${label} ${noun}`;
+  }
+  return `${label}'s ${noun}`;
+}
+
+/**
+ * Effective monthly minimum payment for payoff simulation.
+ * Falls back to max(25, 2.5% of balance) when no monthly payment is recorded.
+ */
+export function getEffectiveMinPayment(debt) {
+  const balance = Math.max(0, toNumber(debt?.balance, 0));
+  const saved = debt?.monthlyPayment;
+  if (saved !== null && saved !== undefined && saved !== '' && toNumber(saved, 0) > 0) {
+    return { amount: toNumber(saved, 0), estimated: false };
+  }
+  if (balance <= 0) return { amount: 0, estimated: false };
+  return {
+    amount: Math.min(balance, Math.max(25, Math.round(balance * 0.025))),
+    estimated: true,
+  };
+}
+
+export function addMonthsLabel(months, baseDate = new Date()) {
+  const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), 1);
+  d.setMonth(d.getMonth() + Math.max(0, Math.round(months)));
+  return d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+}
+
+/**
+ * Deterministic month-by-month debt payoff simulation.
+ * Modes: 'avalanche' (highest APR first), 'snowball' (smallest balance first),
+ *        'hybrid' (smallest initial balance first for one quick win, then highest APR).
+ */
+export function simulateDebtPayoff(debts, extraMonthly = 0, mode = 'avalanche', baseDate = new Date()) {
+  const extra = Math.max(0, toNumber(extraMonthly, 0));
+  const items = (debts || [])
+    .filter((d) => !d.archived && toNumber(d.balance, 0) > 0)
+    .map((d) => {
+      const balance = Math.max(0, toNumber(d.balance, 0));
+      const apr = Math.max(0, toNumber(d.apr, 0));
+      const minInfo = getEffectiveMinPayment({ ...d, balance });
+      return {
+        id: d.id,
+        name: d.name || 'Unnamed Debt',
+        owner: d.owner || 'joint',
+        balance,
+        apr,
+        minPay: minInfo.amount,
+        minEstimated: minInfo.estimated,
+        rem: balance,
+        paidMonth: null,
+        totalInterest: 0,
+      };
+    });
+
+  if (items.length === 0) {
+    return {
+      mode,
+      months: 0,
+      capped: false,
+      debtFreeDate: 'Debt-free',
+      totalInterest: 0,
+      totalMin: 0,
+      totalBudget: extra,
+      firstWinMonth: 0,
+      firstWinName: '',
+      month1Alloc: {},
+      payoffOrder: [],
+      rankById: {},
+      byId: {},
+      trajectory: [{ month: 0, total: 0 }],
+    };
+  }
+
+  const totalMin = items.reduce((s, d) => s + d.minPay, 0);
+  const totalBudget = totalMin + extra;
+  const smallestInitialId = [...items].sort((a, b) => a.balance - b.balance || b.apr - a.apr)[0]?.id;
+
+  const orderActive = (active) => {
+    if (mode === 'snowball') {
+      return [...active].sort((a, b) => a.rem - b.rem || b.apr - a.apr);
+    }
+    if (mode === 'hybrid') {
+      const quickWin = active.find((d) => d.id === smallestInitialId);
+      const rest = active
+        .filter((d) => d.id !== smallestInitialId)
+        .sort((a, b) => b.apr - a.apr || a.rem - b.rem);
+      return quickWin ? [quickWin, ...rest] : rest;
+    }
+    return [...active].sort((a, b) => b.apr - a.apr || a.rem - b.rem);
+  };
+
+  let month = 0;
+  let totalInterest = 0;
+  const maxMonths = 360;
+  const trajectory = [{ month: 0, total: items.reduce((s, d) => s + d.rem, 0) }];
+  const month1Alloc = {};
+
+  while (items.some((d) => d.rem > 0.01) && month < maxMonths) {
+    month += 1;
+    for (const d of items) {
+      if (d.rem > 0.01) {
+        const interest = d.rem * (d.apr / 100 / 12);
+        d.rem += interest;
+        d.totalInterest += interest;
+        totalInterest += interest;
+      }
+    }
+
+    let pool = totalBudget;
+    const paidThisMonth = {};
+
+    for (const d of items) {
+      if (d.rem <= 0.01) {
+        paidThisMonth[d.id] = 0;
+        continue;
+      }
+      const pay = Math.min(d.rem, d.minPay, pool);
+      d.rem -= pay;
+      pool -= pay;
+      paidThisMonth[d.id] = pay;
+      if (d.rem <= 0.01 && d.paidMonth === null) {
+        d.rem = 0;
+        d.paidMonth = month;
+      }
+    }
+
+    const ordered = orderActive(items.filter((d) => d.rem > 0.01));
+    for (const d of ordered) {
+      if (pool <= 0.01) break;
+      const extraPay = Math.min(d.rem, pool);
+      d.rem -= extraPay;
+      pool -= extraPay;
+      paidThisMonth[d.id] = (paidThisMonth[d.id] || 0) + extraPay;
+      if (d.rem <= 0.01 && d.paidMonth === null) {
+        d.rem = 0;
+        d.paidMonth = month;
+      }
+    }
+
+    if (month === 1) {
+      for (const d of items) {
+        month1Alloc[d.id] = paidThisMonth[d.id] || 0;
+      }
+    }
+
+    trajectory.push({ month, total: items.reduce((s, d) => s + d.rem, 0) });
+  }
+
+  const capped = items.some((d) => d.rem > 0.01);
+  const payoffOrder = [...items].sort((a, b) => (a.paidMonth || 9999) - (b.paidMonth || 9999));
+  const rankById = Object.fromEntries(payoffOrder.map((d, i) => [d.id, i + 1]));
+  const byId = Object.fromEntries(items.map((d) => [d.id, d]));
+
+  return {
+    mode,
+    months: month,
+    capped,
+    debtFreeDate: capped ? '30+ yrs' : addMonthsLabel(month, baseDate),
+    totalInterest,
+    totalMin,
+    totalBudget,
+    firstWinMonth: payoffOrder[0]?.paidMonth || month,
+    firstWinName: payoffOrder[0]?.name || '',
+    month1Alloc,
+    payoffOrder,
+    rankById,
+    byId,
+    trajectory,
+  };
+}
+
+export function computeDebtStrategies(debts, extraMonthly = 0, baseDate = new Date()) {
+  const activeDebts = (debts || []).filter((d) => !d.archived && toNumber(d.balance, 0) > 0);
+  const baseline = simulateDebtPayoff(activeDebts, 0, 'avalanche', baseDate);
+  const avalanche = simulateDebtPayoff(activeDebts, extraMonthly, 'avalanche', baseDate);
+  const hybrid = simulateDebtPayoff(activeDebts, extraMonthly, 'hybrid', baseDate);
+  const snowball = simulateDebtPayoff(activeDebts, extraMonthly, 'snowball', baseDate);
+
+  return {
+    hasDebts: activeDebts.length > 0,
+    hasEstimatedMin: activeDebts.some((d) => getEffectiveMinPayment(d).estimated),
+    baseline,
+    avalanche,
+    hybrid,
+    snowball,
+  };
+}
+
+/**
  * Pure-JS fallback + SubtleCrypto SHA-256 hex digest for PIN verification.
  */
 export async function sha256Hex(input) {

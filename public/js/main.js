@@ -34,6 +34,9 @@ const state = {
     showArchivedDebts: false,
     debtSortMode: 'owner',
     debtChartMode: 'interest',
+    debtStrategy: 'avalanche',
+    debtExtraMonthly: 0,
+    debtAnalyticsTab: 'paydown',
     historyChartMode: 'total',
   },
 };
@@ -282,6 +285,20 @@ const actions = {
 
   setDebtChartMode(mode) {
     state.ui.debtChartMode = mode;
+    renderActiveView();
+  },
+
+  setDebtStrategy(strategy) {
+    state.ui.debtStrategy = strategy;
+    renderActiveView();
+  },
+
+  setDebtExtraMonthly(amount) {
+    state.ui.debtExtraMonthly = Math.max(0, toNumber(amount, 0));
+  },
+
+  setDebtAnalyticsTab(tab) {
+    state.ui.debtAnalyticsTab = tab;
     renderActiveView();
   },
 

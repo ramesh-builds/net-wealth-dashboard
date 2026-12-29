@@ -212,6 +212,29 @@ class WealthServerTests(unittest.TestCase):
             self.assertIn(".hero-metrics > .mini-stat", css)
             self.assertIn("grid-template-rows: subgrid;", css)
 
+    def test_debt_strategy_engine_and_consolidated_ui_served(self):
+        with self._open(f"{self.base_url}/js/calculations.js") as resp:
+            self.assertEqual(resp.status, 200)
+            calc_js = resp.read().decode("utf-8")
+            self.assertIn("export function simulateDebtPayoff", calc_js)
+            self.assertIn("export function computeDebtStrategies", calc_js)
+            self.assertIn("export function formatOwnerLabel", calc_js)
+
+        with self._open(f"{self.base_url}/js/charts.js") as resp:
+            self.assertEqual(resp.status, 200)
+            charts_js = resp.read().decode("utf-8")
+            self.assertIn("export function renderDebtPaydownChart", charts_js)
+
+        with self._open(f"{self.base_url}/js/ui.js") as resp:
+            self.assertEqual(resp.status, 200)
+            ui_js = resp.read().decode("utf-8")
+            self.assertIn("Payoff Strategy Studio", ui_js)
+            self.assertIn("Household Debt Split", ui_js)
+            self.assertIn("Illustrative calculations only — not financial advice.", ui_js)
+            self.assertIn("Credit Limit Utilisation", ui_js)
+            self.assertNotIn("Recommended:", ui_js)
+            self.assertNotIn("Joint's", ui_js)
+
 
 class AccessibilityAndUiBaselineTests(unittest.TestCase):
     """Static regression tests for WCAG 2.2 AA and UI design-engineering baseline."""
