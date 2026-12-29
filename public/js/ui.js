@@ -9,6 +9,7 @@ import {
   addMonthsLabel,
   computeDebtStrategies,
   computeProjections,
+  computeRetirementBridge,
   computeSummary,
   formatGBP,
   formatOwnerLabel,
@@ -27,6 +28,7 @@ import {
   renderDebtPaydownChart,
   renderHistoryChart,
   renderProjectionChart,
+  renderRetirementBridgeChart,
 } from './charts.js';
 
 export function el(tag, attrs = {}, children = []) {
@@ -913,41 +915,55 @@ export function renderProperties(container, state, actions) {
 }
 
 /* ============================================================================
- * VIEW 4: RETIREMENT & PENSION PLANNER
+ * VIEW 4: RETIREMENT & STATE PENSION BRIDGE PLANNER
  * ========================================================================== */
 export function renderPlanner(container, state, actions) {
   container.replaceChildren();
   const { data } = state;
-  const planner = data.planner;
+  const planner = data.planner || {};
+  const currencySym = getCurrencySymbol();
+
+  const plural = (count, singular, pluralWord) =>
+    `${count} ${count === 1 ? singular : pluralWord || `${singular}s`}`;
 
   container.appendChild(
     el('div', { class: 'toolbar' }, [
       el('div', { class: 'toolbar-left' }, [
         el('div', {}, [
-          el('h2', { class: 'serif-heading', style: { fontSize: '1.5rem' }, text: `${planner.targetYear || 2040} Retirement & Pension Planner` }),
+          el('h2', {
+            class: 'serif-heading',
+            style: { fontSize: '1.5rem' },
+            text: 'Retirement & Pension Bridge Planner',
+          }),
           el('p', {
             class: 'secondary',
             style: { fontSize: '0.84rem' },
-            text: 'Model pension growth, annual ISA & pension contributions, inflation, and sustainable retirement income.',
+            text: 'See how your pension grows until you stop contributing, funds the bridge to State Pension age, and lasts through retirement.',
           }),
         ]),
       ]),
     ])
   );
 
-  const kpiHost = el('div', { class: 'grid-4' });
-  const chartHost = el('div', { class: 'chart-wrap', style: { minHeight: '320px' } });
+  const milestoneHost = el('div', { class: 'retirement-milestone-grid' });
+  const chartTitleEl = el('h3', { class: 'card-title' });
+  const chartSubEl = el('p', { class: 'card-subtitle' });
+  const chartHost = el('div', { class: 'chart-wrap', style: { minHeight: '275px' } });
+  const hoverReadoutEl = el('div', { class: 'retirement-hover-bar' });
+  const coastNoteEl = el('div', { class: 'retirement-coast-note', hidden: true });
+  const incomeMixHost = el('div', { class: 'card stack-md' });
   const tableBody = el('tbody');
   let tableExpanded = false;
-  const tableContainer = el('div', { class: 'table-wrap', hidden: true }, [
+
+  const tableContainer = el('div', { class: 'table-wrap', style: { maxHeight: '260px', overflowY: 'auto' }, hidden: true }, [
     el('table', { class: 'data-table' }, [
       el('thead', {}, [
         el('tr', {}, [
-          el('th', { text: 'Year' }),
-          el('th', { class: 'text-right', text: 'Current Pot Only' }),
-          el('th', { class: 'text-right', text: 'With Contributions' }),
-          el('th', { class: 'text-right', text: 'Contribution Boost' }),
-          el('th', { class: 'text-right', text: 'Est. Income / yr' }),
+          el('th', { text: 'Age (Year)' }),
+          el('th', { class: 'text-right', text: 'Pot Balance' }),
+          el('th', { class: 'text-right', text: 'Contribution' }),
+          el('th', { class: 'text-right', text: 'Pot Draw' }),
+          el('th', { class: 'text-right', text: 'State Pension' }),
         ]),
       ]),
       tableBody,
@@ -957,76 +973,209 @@ export function renderPlanner(container, state, actions) {
   const toggleTableBtn = el('button', {
     type: 'button',
     class: 'btn btn-secondary btn-sm',
-    text: 'Show Year-by-Year Table',
+    text: 'Show Age Table',
     onClick: () => {
       tableExpanded = !tableExpanded;
       tableContainer.hidden = !tableExpanded;
-      toggleTableBtn.textContent = tableExpanded ? 'Hide Year-by-Year Table' : 'Show Year-by-Year Table';
+      toggleTableBtn.textContent = tableExpanded ? 'Hide Age Table' : 'Show Age Table';
     },
   });
 
-  const refreshPlannerOutputs = () => {
-    const proj = computeProjections(state.data);
-    const stats = proj.targetYearStats;
+  const effRateLabelEl = el('span', { class: 'muted num', style: { fontSize: '0.73rem' } });
+  const spSliderWrap = el('div', { class: 'stack-sm' });
 
-    kpiHost.replaceChildren(
+  const refreshPlannerOutputs = () => {
+    const m = computeRetirementBridge(state.data);
+    const { main } = m;
+
+    effRateLabelEl.textContent = `(${m.effectiveRatePct.toFixed(1)}% ${m.adjustForInflation ? 'real' : 'nominal'})`;
+
+    if (m.coastYears > 0) {
+      coastNoteEl.hidden = false;
+      coastNoteEl.replaceChildren(
+        'Coasting for ',
+        el('strong', { text: plural(m.coastYears, 'year') }),
+        ` (Age ${m.stopContributingAge}–${m.drawdownStartAge}) with no new contributions while the pot compounds.`
+      );
+    } else {
+      coastNoteEl.hidden = true;
+    }
+
+    spSliderWrap.hidden = !m.includeStatePension;
+
+    // 3 Chronological Milestone Cards
+    const runsOutVal = main.depletedAge
+      ? `Age ${main.depletedAge} (${main.depletedYear})`
+      : `Age ${m.simEndAge}+`;
+    const runsOutDanger = Boolean(main.depletedAge && main.depletedAge <= m.chartEndAge);
+    const runsOutNote = runsOutDanger
+      ? `Pot reaches ${currencySym}0 (${formatGBP(m.postStatePensionDraw)}/yr draw)`
+      : main.depletedAge
+        ? `Lasts past ${m.chartEndAge} (${formatGBP(main.atChartEnd.pot)} left at ${m.chartEndAge})`
+        : `Self-sustaining (${formatGBP(main.atChartEnd.pot)} at ${m.chartEndAge})`;
+
+    milestoneHost.replaceChildren(
       el('div', { class: 'mini-stat' }, [
-        el('div', { class: 'eyebrow', text: `${proj.targetYear} Current Pot Only` }),
-        el('div', { class: 'mini-stat-value money-val', text: formatGBP(stats.baseTotal) }),
-        el('div', { class: 'mini-stat-note', text: `${proj.effectiveRatePct.toFixed(1)}% effective return` }),
+        el('div', { class: 'eyebrow', text: `1. Pot at Age ${m.drawdownStartAge}` }),
+        el('div', { class: 'mini-stat-value money-val text-warn', text: formatGBP(main.atDrawStart.pot) }),
+        el('div', { class: 'mini-stat-note', text: 'When private pension drawdown begins' }),
       ]),
       el('div', { class: 'mini-stat' }, [
-        el('div', { class: 'eyebrow', text: `${proj.targetYear} With Contributions` }),
-        el('div', { class: 'mini-stat-value money-val text-good', text: formatGBP(stats.plannedTotal) }),
-        el('div', { class: 'mini-stat-note money-val', text: `${formatGBP(stats.contributionGain, { signed: true })} from savings` }),
-      ]),
-      el('div', { class: 'mini-stat' }, [
-        el('div', { class: 'eyebrow', text: 'Est. Annual Income' }),
-        el('div', { class: 'mini-stat-value money-val', text: formatGBP(stats.estimatedAnnualIncome) }),
-        el('div', { class: 'mini-stat-note money-val', text: `${formatGBP(stats.estimatedMonthlyIncome)} / month (${planner.safeWithdrawalRate}% SWR)` }),
-      ]),
-      el('div', { class: 'mini-stat' }, [
-        el('div', { class: 'eyebrow', text: 'Income Goal Funded' }),
+        el('div', { class: 'eyebrow', text: `2. Pot at Age ${m.statePensionAge}` }),
+        el('div', { class: 'mini-stat-value money-val text-good', text: formatGBP(main.atStateAge.pot) }),
         el('div', {
-          class: `mini-stat-value num ${stats.goalFundedPct >= 100 ? 'text-good' : 'text-warn'}`,
-          text: formatPercent(stats.goalFundedPct, { decimals: 0 }),
+          class: 'mini-stat-note money-val',
+          text:
+            m.bridgeYears > 0
+              ? `After ${plural(m.bridgeYears, 'year')} drawing ${formatGBP(m.targetAnnualIncome)}/yr`
+              : 'State Pension starts with drawdown',
         }),
-        el('div', { class: 'mini-stat-note money-val', text: `Target: ${formatGBP(planner.targetAnnualIncome)}/yr` }),
+      ]),
+      el('div', { class: 'mini-stat' }, [
+        el('div', { class: 'eyebrow', text: '3. Pension Runs Out At' }),
+        el('div', {
+          class: `mini-stat-value num ${runsOutDanger ? 'text-danger' : 'text-good'}`,
+          text: runsOutVal,
+        }),
+        el('div', { class: 'mini-stat-note money-val', text: runsOutNote }),
       ])
     );
 
-    renderProjectionChart(chartHost, proj, { height: 320 });
+    // Chart Header & SVG
+    chartTitleEl.textContent = `Full Pension Journey (Age ${m.currentAge} → ${m.chartEndAge})`;
+    chartSubEl.textContent = `1. Build pot → 2. Draw full income during bridge (${m.drawdownStartAge}–${m.statePensionAge}) → 3. Lower draw once State Pension starts`;
+    renderRetirementBridgeChart(chartHost, m, { readoutEl: hoverReadoutEl });
 
+    // Age-by-Age Table
     tableBody.replaceChildren(
-      ...proj.series.map((row) =>
-        el('tr', {}, [
-          el('td', { class: 'num', style: { fontWeight: row.year === proj.targetYear ? '700' : '500' }, text: String(row.year) }),
-          el('td', { class: 'text-right money-val', text: formatGBP(row.baseTotal) }),
-          el('td', { class: 'text-right money-val', style: { fontWeight: '700' }, text: formatGBP(row.plannedTotal) }),
-          el('td', { class: 'text-right money-val text-good', text: formatGBP(row.contributionGain, { signed: true }) }),
-          el('td', { class: 'text-right money-val', text: formatGBP(row.estimatedAnnualIncome) }),
-        ])
-      )
+      ...main.rows.map((row) => {
+        const isMilestone = row.age === m.drawdownStartAge || row.age === m.statePensionAge;
+        return el(
+          'tr',
+          { style: isMilestone ? { background: 'var(--bg-subtle)', fontWeight: '700' } : {} },
+          [
+            el('td', { class: 'num', text: `Age ${row.age} (${row.year})` }),
+            el('td', { class: 'text-right money-val', text: formatGBP(row.pot) }),
+            el('td', {
+              class: 'text-right money-val text-good',
+              text: row.contrib > 0 ? `+${formatGBP(row.contrib)}` : '—',
+            }),
+            el('td', {
+              class: 'text-right money-val text-warn',
+              text: row.potDraw > 0 ? `-${formatGBP(row.potDraw)}` : '—',
+            }),
+            el('td', {
+              class: 'text-right money-val',
+              text: row.stateInc > 0 ? formatGBP(row.stateInc) : '—',
+            }),
+          ]
+        );
+      })
+    );
+
+    // Income Mix Card
+    const spInc = m.includeStatePension ? Math.min(m.targetAnnualIncome, m.statePensionAnnual) : 0;
+    const postPotDraw = Math.max(0, m.targetAnnualIncome - spInc);
+    const potPctPost = m.targetAnnualIncome > 0 ? (postPotDraw / m.targetAnnualIncome) * 100 : 0;
+    const spPctPost = m.targetAnnualIncome > 0 ? (spInc / m.targetAnnualIncome) * 100 : 0;
+    const bridgeEndAge = Math.max(m.drawdownStartAge, m.statePensionAge - 1);
+
+    incomeMixHost.replaceChildren(
+      makeCardHeader(
+        `Where Your ${formatGBP(m.targetAnnualIncome)}/yr Income Comes From`,
+        'How the annual draw on your personal pension changes once UK State Pension begins'
+      ),
+      el('div', { class: 'stack-md', style: { fontSize: '0.82rem' } }, [
+        m.bridgeYears > 0
+          ? el('div', { class: 'stack-sm' }, [
+              el('div', { class: 'flex-between', style: { flexWrap: 'wrap', gap: '0.35rem' } }, [
+                el('span', {
+                  style: { fontWeight: '600' },
+                  text: `Bridge Phase · Age ${m.drawdownStartAge}–${bridgeEndAge} (${plural(m.bridgeYears, 'year')})`,
+                }),
+                el('span', { class: 'secondary num money-val' }, [
+                  el('strong', { class: 'text-warn', text: `${formatGBP(m.targetAnnualIncome)}/yr` }),
+                  ' from Personal Pension (100%)',
+                ]),
+              ]),
+              el('div', { class: 'income-mix-bar' }, [
+                el('div', { style: { width: '100%', height: '100%', background: 'var(--status-warn)' } }),
+              ]),
+            ])
+          : null,
+        el('div', { class: 'stack-sm' }, [
+          el('div', { class: 'flex-between', style: { flexWrap: 'wrap', gap: '0.35rem' } }, [
+            el('span', { style: { fontWeight: '600' }, text: `From Age ${m.statePensionAge} Onwards` }),
+            el('span', { class: 'secondary num money-val' }, [
+              el('strong', { class: 'text-warn', text: `${formatGBP(postPotDraw)}/yr` }),
+              ` Personal Pension (${Math.round(potPctPost)}%)`,
+              m.includeStatePension
+                ? el('span', {}, [
+                    ' + ',
+                    el('strong', { class: 'text-good', text: `${formatGBP(spInc)}/yr` }),
+                    ` State Pension (${Math.round(spPctPost)}%)`,
+                  ])
+                : null,
+            ]),
+          ]),
+          el('div', { class: 'income-mix-bar' }, [
+            potPctPost > 0
+              ? el('div', { style: { width: `${potPctPost.toFixed(1)}%`, height: '100%', background: 'var(--status-warn)' } })
+              : null,
+            spPctPost > 0
+              ? el('div', { style: { width: `${spPctPost.toFixed(1)}%`, height: '100%', background: 'var(--status-good)' } })
+              : null,
+          ]),
+        ]),
+      ])
     );
   };
 
+  // Helper for compact age inputs (2x2 grid)
+  const makeAgeInput = (label, key, fallback, min, max) => {
+    const inp = el('input', {
+      type: 'number',
+      min,
+      max,
+      step: '1',
+      value: Math.round(toNumber(planner[key], fallback)),
+      class: 'input input-money',
+      'aria-label': label,
+    });
+    inp.addEventListener('change', (e) => {
+      const val = Math.min(max, Math.max(min, Math.round(toNumber(e.target.value, fallback))));
+      inp.value = val;
+      const patch = { [key]: val };
+      if (key === 'drawdownStartAge') {
+        const curAge = Math.round(toNumber(state.data.planner?.currentAge, 41));
+        patch.targetYear = new Date().getFullYear() + Math.max(1, val - curAge);
+      }
+      actions.updatePlanner(patch, refreshPlannerOutputs);
+    });
+    return el('div', { class: 'field' }, [
+      el('label', { class: 'field-label', text: label }),
+      inp,
+    ]);
+  };
+
   // Helper for synchronized slider + numeric input
-  const makeControl = ({ label, key, min, max, step, suffix = '', prefix = '' }) => {
+  const makeControl = ({ label, key, fallback, min, max, step, suffix = '', prefix = '', helper = '', extraLabelNode = null }) => {
+    const initial = toNumber(planner[key], fallback);
     const numInput = el('input', {
       type: 'number',
       min,
       max,
       step,
-      value: toNumber(planner[key], 0),
+      value: initial,
       class: `input input-money ${prefix ? 'input-has-prefix' : ''} ${suffix ? 'input-has-suffix' : ''}`,
-      style: { width: '126px' },
+      style: { width: '116px' },
     });
     const rangeInput = el('input', {
       type: 'range',
       min,
       max,
       step,
-      value: toNumber(planner[key], 0),
+      value: Math.min(max, Math.max(min, initial)),
     });
 
     const applyVal = (raw) => {
@@ -1040,8 +1189,8 @@ export function renderPlanner(container, state, actions) {
     rangeInput.addEventListener('input', (e) => applyVal(e.target.value));
 
     return el('div', { class: 'stack-sm' }, [
-      el('div', { class: 'flex-between' }, [
-        el('label', { class: 'field-label', text: label }),
+      el('div', { class: 'flex-between', style: { gap: '0.5rem' } }, [
+        el('label', { class: 'field-label' }, [label, extraLabelNode ? ' ' : null, extraLabelNode]),
         el('div', { class: 'currency-input-wrap' }, [
           prefix ? el('span', { class: 'currency-prefix', text: prefix }) : null,
           numInput,
@@ -1049,6 +1198,7 @@ export function renderPlanner(container, state, actions) {
         ]),
       ]),
       rangeInput,
+      helper ? el('div', { class: 'retirement-helper-note', text: helper }) : null,
     ]);
   };
 
@@ -1082,8 +1232,8 @@ export function renderPlanner(container, state, actions) {
   const inflationBtns = el('div', { class: 'segmented' }, [
     el('button', {
       type: 'button',
-      'aria-pressed': String(Boolean(planner.adjustForInflation)),
-      text: "Today's £ (Real)",
+      'aria-pressed': String(planner.adjustForInflation !== false),
+      text: `Today's ${currencySym} (Real)`,
       onClick: (e) => {
         inflationBtns.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', 'false'));
         e.currentTarget.setAttribute('aria-pressed', 'true');
@@ -1092,8 +1242,8 @@ export function renderPlanner(container, state, actions) {
     }),
     el('button', {
       type: 'button',
-      'aria-pressed': String(!planner.adjustForInflation),
-      text: 'Future £ (Nominal)',
+      'aria-pressed': String(planner.adjustForInflation === false),
+      text: `Future ${currencySym} (Nominal)`,
       onClick: (e) => {
         inflationBtns.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', 'false'));
         e.currentTarget.setAttribute('aria-pressed', 'true');
@@ -1105,49 +1255,124 @@ export function renderPlanner(container, state, actions) {
   const isaCtrl = makeControl({
     label: 'Annual ISA Contribution',
     key: 'annualIsaContribution',
+    fallback: 10000,
     min: 0,
     max: 40000,
     step: 1000,
-    prefix: '£',
+    prefix: currencySym,
   });
   const giaCtrl = makeControl({
     label: 'Annual GIA Contribution',
     key: 'annualGiaContribution',
+    fallback: 0,
     min: 0,
     max: 100000,
     step: 1000,
-    prefix: '£',
+    prefix: currencySym,
   });
   if (planner.scope !== 'investable') {
     isaCtrl.hidden = true;
     giaCtrl.hidden = true;
   }
 
+  const spToggle = el('input', {
+    type: 'checkbox',
+    checked: planner.includeStatePension !== false,
+  });
+  spToggle.addEventListener('change', () => {
+    actions.updatePlanner({ includeStatePension: spToggle.checked }, refreshPlannerOutputs);
+  });
+
+  spSliderWrap.appendChild(
+    makeControl({
+      label: 'Est. State Pension / yr',
+      key: 'statePensionAnnual',
+      fallback: 23946,
+      min: 0,
+      max: 35000,
+      step: 500,
+      prefix: currencySym,
+      helper: `1 full record ~${currencySym}11,973/yr · Couple ~${currencySym}23,946/yr`,
+    })
+  );
+
   const controlsPanel = el('div', { class: 'card stack-md' }, [
-    makeCardHeader('Assumptions', 'Adjust sliders to test scenarios'),
+    makeCardHeader('Retirement Timeline', 'Set your key ages and pension assumptions'),
+    el('div', { class: 'retirement-age-grid' }, [
+      makeAgeInput('Current Age', 'currentAge', 41, 18, 75),
+      makeAgeInput('Stop Contributing', 'stopContributingAge', 55, 18, 75),
+      makeAgeInput('Start Drawing Pension', 'drawdownStartAge', 57, 55, 75),
+      makeAgeInput('State Pension Age', 'statePensionAge', 67, 65, 75),
+    ]),
+    coastNoteEl,
     el('div', { class: 'field' }, [el('span', { class: 'field-label', text: 'Portfolio Scope' }), scopeBtns]),
     el('div', { class: 'field' }, [el('span', { class: 'field-label', text: 'Purchasing Power' }), inflationBtns]),
-    makeControl({ label: 'Target Year', key: 'targetYear', min: 2028, max: 2050, step: 1 }),
-    makeControl({ label: 'Annual Growth Rate', key: 'growthRate', min: 2, max: 12, step: 0.5, suffix: '%' }),
-    makeControl({ label: 'Inflation Rate', key: 'inflationRate', min: 0, max: 6, step: 0.5, suffix: '%' }),
-    makeControl({ label: 'Annual Pension Addition', key: 'annualPensionContribution', min: 0, max: 120000, step: 2500, prefix: '£' }),
+    makeControl({
+      label: 'Annual Pension Addition',
+      key: 'annualPensionContribution',
+      fallback: 20000,
+      min: 0,
+      max: 120000,
+      step: 2000,
+      prefix: currencySym,
+    }),
     isaCtrl,
     giaCtrl,
-    makeControl({ label: 'Safe Withdrawal Rate', key: 'safeWithdrawalRate', min: 2.5, max: 5.5, step: 0.25, suffix: '%' }),
-    makeControl({ label: 'Target Retirement Income / yr', key: 'targetAnnualIncome', min: 20000, max: 200000, step: 2500, prefix: '£' }),
+    makeControl({
+      label: 'Target Retirement Income / yr',
+      key: 'targetAnnualIncome',
+      fallback: 45000,
+      min: 15000,
+      max: 200000,
+      step: 2000,
+      prefix: currencySym,
+    }),
+    makeControl({
+      label: 'Pension Growth Rate',
+      key: 'growthRate',
+      fallback: 6.0,
+      min: 1,
+      max: 12,
+      step: 0.5,
+      suffix: '%',
+      helper: 'Default 6.0%: pragmatic diversified pension net of fees',
+    }),
+    makeControl({
+      label: 'Inflation Rate',
+      key: 'inflationRate',
+      fallback: 3.0,
+      min: 0,
+      max: 8,
+      step: 0.5,
+      suffix: '%',
+      extraLabelNode: effRateLabelEl,
+      helper: 'Default 3.0%: between BoE 2% target & 100-year UK average',
+    }),
+    el('label', { class: 'flex-between', style: { fontSize: '0.84rem', fontWeight: '600', cursor: 'pointer' } }, [
+      el('span', { text: 'Include UK State Pension' }),
+      spToggle,
+    ]),
+    spSliderWrap,
+    el('p', {
+      class: 'debt-disclaimer',
+      text: 'Illustrative projections only — not financial advice. Assumes constant returns and does not model income tax or market volatility.',
+    }),
+  ]);
+
+  const chartCard = el('div', { class: 'card stack-md' }, [
+    el('div', { class: 'card-header', style: { marginBottom: '0.35rem', flexWrap: 'wrap' } }, [
+      el('div', {}, [chartTitleEl, chartSubEl]),
+      toggleTableBtn,
+    ]),
+    chartHost,
+    hoverReadoutEl,
+    tableContainer,
   ]);
 
   const mainPanel = el('div', { class: 'stack-md' }, [
-    kpiHost,
-    el('div', { class: 'card stack-md' }, [
-      makeCardHeader(
-        'Projected Trajectory',
-        'Solid emerald: with planned contributions · Dashed slate: current pot compounding alone',
-        toggleTableBtn
-      ),
-      chartHost,
-      tableContainer,
-    ]),
+    milestoneHost,
+    chartCard,
+    incomeMixHost,
   ]);
 
   container.appendChild(el('div', { class: 'grid-planner' }, [controlsPanel, mainPanel]));

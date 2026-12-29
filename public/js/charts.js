@@ -1164,6 +1164,365 @@ export function renderDebtPaydownChart(container, strategies, { selected = 'aval
   container.appendChild(tooltip);
 }
 
+/**
+ * 6. Full-Life Retirement & State Pension Bridge SVG Chart (Current Age -> 90)
+ */
+export function renderRetirementBridgeChart(container, model, { readoutEl = null } = {}) {
+  container.replaceChildren();
+
+  const {
+    main,
+    withoutStatePension,
+    currentAge,
+    stopContributingAge,
+    drawdownStartAge,
+    statePensionAge,
+    chartEndAge,
+    includeStatePension,
+  } = model;
+  const rows = main.rows || [];
+  if (rows.length < 2) {
+    container.appendChild(divEl('chart-empty', 'Adjust your ages to model your retirement timeline.'));
+    return;
+  }
+
+  const width = Math.max(container.clientWidth || 720, 420);
+  const height = 275;
+  const pad = { top: 28, right: 24, bottom: 34, left: 78 };
+  const plotW = Math.max(140, width - pad.left - pad.right);
+  const plotH = Math.max(110, height - pad.top - pad.bottom);
+
+  const minAge = currentAge;
+  const maxAge = chartEndAge;
+  const maxRaw = Math.max(
+    ...rows.map((r) => r.pot),
+    ...(withoutStatePension?.rows || []).map((r) => r.pot),
+    100000
+  );
+  const yMax = niceMax(maxRaw * 1.08);
+
+  const xForAge = (age) => pad.left + ((age - minAge) / Math.max(1, maxAge - minAge)) * plotW;
+  const yForVal = (v) => pad.top + plotH - (Math.max(0, v) / yMax) * plotH;
+  const pathOf = (arr) =>
+    arr.map((r, i) => `${i === 0 ? 'M' : 'L'} ${xForAge(r.age).toFixed(1)},${yForVal(r.pot).toFixed(1)}`).join(' ');
+
+  const svg = svgEl('svg', {
+    viewBox: `0 0 ${width} ${height}`,
+    width: '100%',
+    height,
+    role: 'img',
+    'aria-label': `Projected pension pot from age ${minAge} to ${maxAge} across building, bridge, and State Pension phases`,
+  });
+
+  const xStop = xForAge(Math.min(maxAge, Math.max(minAge, stopContributingAge)));
+  const xDraw = xForAge(Math.min(maxAge, Math.max(minAge, drawdownStartAge)));
+  const xSP = xForAge(Math.min(maxAge, Math.max(minAge, statePensionAge)));
+  const bridgeLeft = Math.min(xDraw, xSP);
+  const bridgeW = Math.max(0, xSP - xDraw);
+  const postSpW = Math.max(0, xForAge(maxAge) - xSP);
+
+  if (bridgeW > 2) {
+    svg.appendChild(
+      svgEl('rect', {
+        x: bridgeLeft,
+        y: pad.top,
+        width: bridgeW,
+        height: plotH,
+        fill: 'var(--status-warn)',
+        opacity: '0.1',
+      })
+    );
+  }
+  if (postSpW > 2) {
+    svg.appendChild(
+      svgEl('rect', {
+        x: xSP,
+        y: pad.top,
+        width: postSpW,
+        height: plotH,
+        fill: 'var(--status-good)',
+        opacity: '0.06',
+      })
+    );
+  }
+
+  const ticks = 4;
+  for (let i = 0; i <= ticks; i += 1) {
+    const val = (yMax / ticks) * i;
+    const y = yForVal(val);
+    svg.appendChild(
+      svgEl('line', {
+        x1: pad.left,
+        x2: pad.left + plotW,
+        y1: y,
+        y2: y,
+        stroke: 'var(--border-hairline)',
+        'stroke-dasharray': i === 0 ? 'none' : '3 3',
+      })
+    );
+    const label = svgEl('text', {
+      x: pad.left - 8,
+      y: y + 4,
+      'text-anchor': 'end',
+      fill: 'var(--ink-muted)',
+      'font-size': 11,
+      class: 'num',
+    });
+    label.textContent = formatGBP(val, { compact: val >= 1000 });
+    svg.appendChild(label);
+  }
+
+  const addPhaseLabel = (cx, text, color) => {
+    const t = svgEl('text', {
+      x: cx,
+      y: pad.top - 9,
+      'text-anchor': 'middle',
+      fill: color,
+      'font-size': 11,
+      'font-weight': 700,
+    });
+    t.textContent = text;
+    svg.appendChild(t);
+  };
+  if (xDraw - pad.left > 75) {
+    addPhaseLabel((pad.left + xDraw) / 2, '1. Building Pot', 'var(--ink-muted)');
+  }
+  if (bridgeW > 55) {
+    addPhaseLabel(bridgeLeft + bridgeW / 2, `2. Bridge (${drawdownStartAge}–${statePensionAge})`, 'var(--status-warn)');
+  }
+  if (postSpW > 85) {
+    addPhaseLabel(
+      xSP + postSpW / 2,
+      includeStatePension ? '3. Pot + State Pension' : '3. Continued Drawdown',
+      'var(--status-good)'
+    );
+  }
+
+  if (stopContributingAge < drawdownStartAge && xStop > pad.left + 4) {
+    svg.appendChild(
+      svgEl('line', {
+        x1: xStop,
+        x2: xStop,
+        y1: pad.top,
+        y2: pad.top + plotH,
+        stroke: 'var(--ink-muted)',
+        'stroke-dasharray': '3 3',
+        opacity: '0.65',
+      })
+    );
+  }
+  svg.appendChild(
+    svgEl('line', {
+      x1: xDraw,
+      x2: xDraw,
+      y1: pad.top,
+      y2: pad.top + plotH,
+      stroke: 'var(--status-warn)',
+      'stroke-dasharray': '4 3',
+      'stroke-width': 1.5,
+    })
+  );
+  svg.appendChild(
+    svgEl('line', {
+      x1: xSP,
+      x2: xSP,
+      y1: pad.top,
+      y2: pad.top + plotH,
+      stroke: 'var(--status-good)',
+      'stroke-dasharray': '4 3',
+      'stroke-width': 1.5,
+    })
+  );
+
+  if (includeStatePension && withoutStatePension?.rows?.length) {
+    svg.appendChild(
+      svgEl('path', {
+        d: pathOf(withoutStatePension.rows),
+        fill: 'none',
+        stroke: 'var(--ink-muted)',
+        'stroke-width': 1.6,
+        'stroke-dasharray': '5 4',
+        opacity: '0.65',
+      })
+    );
+  }
+
+  svg.appendChild(
+    svgEl('path', {
+      d: pathOf(rows),
+      fill: 'none',
+      stroke: 'var(--accent-primary)',
+      'stroke-width': 2.75,
+      'stroke-linejoin': 'round',
+    })
+  );
+
+  svg.appendChild(
+    svgEl('circle', {
+      cx: xDraw,
+      cy: yForVal(main.atDrawStart.pot),
+      r: 5,
+      fill: 'var(--status-warn)',
+      stroke: 'var(--bg-elevated)',
+      'stroke-width': 2,
+    })
+  );
+  svg.appendChild(
+    svgEl('circle', {
+      cx: xSP,
+      cy: yForVal(main.atStateAge.pot),
+      r: 5,
+      fill: 'var(--status-good)',
+      stroke: 'var(--bg-elevated)',
+      'stroke-width': 2,
+    })
+  );
+
+  if (main.depletedAge && main.depletedAge <= maxAge) {
+    const depX = xForAge(main.depletedAge);
+    const depY = yForVal(0);
+    svg.appendChild(
+      svgEl('circle', {
+        cx: depX,
+        cy: depY,
+        r: 5.5,
+        fill: 'var(--status-danger)',
+        stroke: 'var(--bg-elevated)',
+        'stroke-width': 2,
+      })
+    );
+    const depLabel = svgEl('text', {
+      x: Math.min(Math.max(depX, pad.left + 44), pad.left + plotW - 48),
+      y: depY - 10,
+      'text-anchor': 'middle',
+      fill: 'var(--status-danger)',
+      'font-size': 11,
+      'font-weight': 700,
+      class: 'num',
+    });
+    depLabel.textContent = `${formatGBP(0)} at Age ${main.depletedAge}`;
+    svg.appendChild(depLabel);
+  }
+
+  const xTicks = [minAge, drawdownStartAge, statePensionAge, maxAge].filter(
+    (v, i, a) => a.indexOf(v) === i
+  );
+  xTicks.forEach((age) => {
+    const isKey = age === drawdownStartAge || age === statePensionAge;
+    const fill =
+      age === drawdownStartAge
+        ? 'var(--status-warn)'
+        : age === statePensionAge
+          ? 'var(--status-good)'
+          : 'var(--ink-muted)';
+    const t = svgEl('text', {
+      x: xForAge(age),
+      y: height - 9,
+      'text-anchor': age === minAge ? 'start' : age === maxAge ? 'end' : 'middle',
+      fill,
+      'font-size': 11,
+      'font-weight': isKey ? 700 : 500,
+      class: 'num',
+    });
+    t.textContent = `Age ${age}`;
+    svg.appendChild(t);
+  });
+
+  const crosshair = svgEl('line', {
+    x1: 0,
+    x2: 0,
+    y1: pad.top,
+    y2: pad.top + plotH,
+    stroke: 'var(--border-strong)',
+    'stroke-width': 1,
+    'stroke-dasharray': '2 2',
+    style: 'opacity: 0;',
+  });
+  const hoverDot = svgEl('circle', {
+    cx: 0,
+    cy: 0,
+    r: 5,
+    fill: 'var(--ink-primary)',
+    stroke: 'var(--bg-elevated)',
+    'stroke-width': 2,
+    style: 'opacity: 0;',
+  });
+  svg.appendChild(crosshair);
+  svg.appendChild(hoverDot);
+
+  const defaultReadout = () => {
+    if (!readoutEl) return;
+    readoutEl.replaceChildren();
+    const left = document.createElement('span');
+    left.className = 'muted';
+    left.textContent = 'Hover anywhere along the curve to inspect pot balance & annual drawdown by age.';
+    readoutEl.appendChild(left);
+    if (includeStatePension && withoutStatePension) {
+      const right = document.createElement('span');
+      right.className = 'muted num money-val';
+      right.textContent = withoutStatePension.depletedAge
+        ? `Dashed line (no State Pension): depletes at Age ${withoutStatePension.depletedAge}`
+        : `Dashed line (no State Pension): ${formatGBP(withoutStatePension.atChartEnd.pot)} at Age ${maxAge}`;
+      readoutEl.appendChild(right);
+    }
+  };
+  defaultReadout();
+
+  const hitRect = svgEl('rect', {
+    x: pad.left,
+    y: pad.top,
+    width: plotW,
+    height: plotH,
+    fill: 'transparent',
+    style: 'cursor: crosshair;',
+  });
+  svg.appendChild(hitRect);
+
+  hitRect.addEventListener('pointermove', (e) => {
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width) return;
+    const svgX = ((e.clientX - rect.left) / rect.width) * width;
+    const age = Math.round(minAge + Math.min(1, Math.max(0, (svgX - pad.left) / plotW)) * (maxAge - minAge));
+    const row = rows.find((r) => r.age === age);
+    if (!row) return;
+
+    const px = xForAge(row.age);
+    const py = yForVal(row.pot);
+    crosshair.setAttribute('x1', px);
+    crosshair.setAttribute('x2', px);
+    crosshair.style.opacity = '1';
+    hoverDot.setAttribute('cx', px);
+    hoverDot.setAttribute('cy', py);
+    hoverDot.style.opacity = '1';
+
+    if (readoutEl) {
+      readoutEl.replaceChildren();
+      const left = document.createElement('span');
+      left.className = 'num money-val';
+      left.style.fontWeight = '600';
+      left.textContent = `Age ${row.age} (${row.year}) · Pot: ${formatGBP(row.pot)}`;
+      const right = document.createElement('span');
+      right.className = 'muted num money-val';
+      right.textContent =
+        row.contrib > 0
+          ? `Adding ${formatGBP(row.contrib)}/yr`
+          : row.potDraw > 0
+            ? `Drawing ${formatGBP(row.potDraw)}/yr from pot${row.stateInc > 0 ? ` + ${formatGBP(row.stateInc)}/yr State Pension` : ''}`
+            : 'Coasting (no contributions or drawdown)';
+      readoutEl.appendChild(left);
+      readoutEl.appendChild(right);
+    }
+  });
+
+  hitRect.addEventListener('pointerleave', () => {
+    crosshair.style.opacity = '0';
+    hoverDot.style.opacity = '0';
+    defaultReadout();
+  });
+
+  container.appendChild(svg);
+}
+
 function makeTooltipRow(label, value, bold = false) {
   const row = divEl('flex-between');
   row.style.gap = '12px';

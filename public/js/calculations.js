@@ -726,6 +726,152 @@ export function computeDebtStrategies(debts, extraMonthly = 0, baseDate = new Da
 }
 
 /**
+ * Full-life Retirement & State Pension Bridge projection (Current Age -> 110, chart to 90).
+ * Models building pot, optional coasting (stopContributingAge < drawdownStartAge),
+ * pre-State Pension bridge drawdown, post-State Pension drawdown, and exact depletion age/year.
+ */
+export function computeRetirementBridge(data, plannerOverrides = {}) {
+  const summary = computeSummary(data);
+  const planner = { ...(data?.planner || {}), ...plannerOverrides };
+
+  const currentYear = new Date().getFullYear();
+  const currentAge = Math.min(80, Math.max(18, Math.round(toNumber(planner.currentAge, 41))));
+  const defaultDrawAge = Math.max(
+    currentAge + 1,
+    Math.min(75, Math.round(toNumber(planner.drawdownStartAge, 57)))
+  );
+  const drawdownStartAge = Math.min(80, Math.max(currentAge, defaultDrawAge));
+  const stopContributingAge = Math.min(
+    80,
+    Math.max(currentAge, Math.round(toNumber(planner.stopContributingAge, Math.min(drawdownStartAge, 55))))
+  );
+  const statePensionAge = Math.min(
+    80,
+    Math.max(drawdownStartAge, Math.round(toNumber(planner.statePensionAge, 67)))
+  );
+
+  const nominalGrowth = Math.max(0, toNumber(planner.growthRate, 6.0)) / 100;
+  const inflation = Math.max(0, toNumber(planner.inflationRate, 3.0)) / 100;
+  const adjustForInflation = planner.adjustForInflation !== false;
+  const effectiveRate = adjustForInflation
+    ? (1 + nominalGrowth) / (1 + inflation) - 1
+    : nominalGrowth;
+
+  const scope = planner.scope === 'investable' ? 'investable' : 'pensions';
+  const annualPen = Math.max(0, toNumber(planner.annualPensionContribution, 20000));
+  const annualIsa = Math.max(0, toNumber(planner.annualIsaContribution, 10000));
+  const annualGia = Math.max(0, toNumber(planner.annualGiaContribution, 0));
+  const annualContribution = scope === 'investable' ? annualPen + annualIsa + annualGia : annualPen;
+
+  const targetAnnualIncome = Math.max(0, toNumber(planner.targetAnnualIncome, 45000));
+  const includeStatePension = planner.includeStatePension !== false;
+  const statePensionAnnual = Math.max(0, toNumber(planner.statePensionAnnual, 23946));
+
+  const startingPot =
+    scope === 'investable'
+      ? summary.totalPensions + summary.totalIsas + summary.totalGias
+      : summary.totalPensions;
+
+  const chartEndAge = Math.max(90, statePensionAge + 10);
+  const simEndAge = 110;
+
+  const simulate = (useSP) => {
+    const spBase = useSP ? statePensionAnnual : 0;
+    let pot = startingPot;
+    const rows = [];
+    let depletedAge = null;
+    let depletedYear = null;
+
+    for (let age = currentAge; age <= simEndAge; age += 1) {
+      const yearOffset = age - currentAge;
+      const year = currentYear + yearOffset;
+      const inflFactor = adjustForInflation ? 1 : Math.pow(1 + inflation, yearOffset);
+
+      const isContributing = age < stopContributingAge;
+      const isDrawing = age >= drawdownStartAge;
+      const hasSP = age >= statePensionAge && useSP;
+
+      const contrib = isContributing ? annualContribution * inflFactor : 0;
+      const stateInc = hasSP ? spBase * inflFactor : 0;
+      const targetNow = targetAnnualIncome * inflFactor;
+      const potDraw = isDrawing ? Math.max(0, targetNow - stateInc) : 0;
+
+      let phase = 'building';
+      if (isDrawing && age < statePensionAge) phase = 'bridge';
+      else if (isDrawing && age >= statePensionAge) phase = 'state-pension';
+      else if (!isContributing && !isDrawing) phase = 'coasting';
+
+      if (age <= chartEndAge) {
+        rows.push({
+          age,
+          year,
+          pot: Math.max(0, pot),
+          contrib,
+          potDraw,
+          stateInc,
+          phase,
+        });
+      }
+
+      pot = pot * (1 + effectiveRate) + contrib - potDraw;
+      if (pot <= 0 && isDrawing && depletedAge === null) {
+        pot = 0;
+        depletedAge = age + 1;
+        depletedYear = year + 1;
+      } else if (pot < 0) {
+        pot = 0;
+      }
+    }
+
+    const rowAt = (a) => rows.find((r) => r.age === a) || rows[rows.length - 1];
+    return {
+      rows,
+      depletedAge,
+      depletedYear,
+      atStopContrib: rowAt(stopContributingAge),
+      atDrawStart: rowAt(drawdownStartAge),
+      atStateAge: rowAt(statePensionAge),
+      atChartEnd: rows[rows.length - 1],
+    };
+  };
+
+  const main = simulate(includeStatePension);
+  const withoutStatePension = simulate(false);
+
+  const bridgeYears = Math.max(0, statePensionAge - drawdownStartAge);
+  const coastYears = Math.max(0, drawdownStartAge - stopContributingAge);
+  const postStatePensionDraw = Math.max(
+    0,
+    targetAnnualIncome - (includeStatePension ? statePensionAnnual : 0)
+  );
+
+  return {
+    currentYear,
+    currentAge,
+    stopContributingAge,
+    drawdownStartAge,
+    statePensionAge,
+    chartEndAge,
+    simEndAge,
+    scope,
+    adjustForInflation,
+    nominalGrowthPct: nominalGrowth * 100,
+    inflationPct: inflation * 100,
+    effectiveRatePct: effectiveRate * 100,
+    startingPot,
+    annualContribution,
+    targetAnnualIncome,
+    includeStatePension,
+    statePensionAnnual,
+    bridgeYears,
+    coastYears,
+    postStatePensionDraw,
+    main,
+    withoutStatePension,
+  };
+}
+
+/**
  * Pure-JS fallback + SubtleCrypto SHA-256 hex digest for PIN verification.
  */
 export async function sha256Hex(input) {
