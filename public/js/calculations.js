@@ -761,23 +761,24 @@ export function computeRetirementBridge(data, plannerOverrides = {}) {
   const annualPen = Math.max(0, toNumber(planner.annualPensionContribution, 20000));
   const annualIsa = Math.max(0, toNumber(planner.annualIsaContribution, 10000));
   const annualGia = Math.max(0, toNumber(planner.annualGiaContribution, 0));
-  const annualContribution = scope === 'investable' ? annualPen + annualIsa + annualGia : annualPen;
+  const annualSavingsContribution = scope === 'investable' ? annualIsa + annualGia : 0;
+  const annualContribution = annualPen + annualSavingsContribution;
 
   const targetAnnualIncome = Math.max(0, toNumber(planner.targetAnnualIncome, 45000));
   const includeStatePension = planner.includeStatePension !== false;
   const statePensionAnnual = Math.max(0, toNumber(planner.statePensionAnnual, 23946));
 
-  const startingPot =
-    scope === 'investable'
-      ? summary.totalPensions + summary.totalIsas + summary.totalGias
-      : summary.totalPensions;
+  const startingPensionPot = summary.totalPensions;
+  const startingSavingsPot = scope === 'investable' ? summary.totalIsas + summary.totalGias : 0;
+  const startingPot = startingPensionPot + startingSavingsPot;
 
   const chartEndAge = Math.max(90, statePensionAge + 10);
   const simEndAge = 110;
 
   const simulate = (useSP) => {
     const spBase = useSP ? statePensionAnnual : 0;
-    let pot = startingPot;
+    let pensionPot = startingPensionPot;
+    let savingsPot = startingSavingsPot;
     const rows = [];
     let depletedAge = null;
     let depletedYear = null;
@@ -791,10 +792,16 @@ export function computeRetirementBridge(data, plannerOverrides = {}) {
       const isDrawing = age >= drawdownStartAge;
       const hasSP = age >= statePensionAge && useSP;
 
-      const contrib = isContributing ? annualContribution * inflFactor : 0;
+      const penContrib = isContributing ? annualPen * inflFactor : 0;
+      const savContrib = isContributing ? annualSavingsContribution * inflFactor : 0;
+      const contrib = penContrib + savContrib;
       const stateInc = hasSP ? spBase * inflFactor : 0;
       const targetNow = targetAnnualIncome * inflFactor;
       const potDraw = isDrawing ? Math.max(0, targetNow - stateInc) : 0;
+
+      const safePen = Math.max(0, pensionPot);
+      const safeSav = Math.max(0, savingsPot);
+      const pot = safePen + safeSav;
 
       let phase = 'building';
       if (isDrawing && age < statePensionAge) phase = 'bridge';
@@ -805,7 +812,9 @@ export function computeRetirementBridge(data, plannerOverrides = {}) {
         rows.push({
           age,
           year,
-          pot: Math.max(0, pot),
+          pot,
+          pensionPot: safePen,
+          savingsPot: safeSav,
           contrib,
           potDraw,
           stateInc,
@@ -813,13 +822,24 @@ export function computeRetirementBridge(data, plannerOverrides = {}) {
         });
       }
 
-      pot = pot * (1 + effectiveRate) + contrib - potDraw;
-      if (pot <= 0 && isDrawing && depletedAge === null) {
-        pot = 0;
-        depletedAge = age + 1;
-        depletedYear = year + 1;
-      } else if (pot < 0) {
-        pot = 0;
+      const grownPension = pensionPot * (1 + effectiveRate) + penContrib;
+      const grownSavings = savingsPot * (1 + effectiveRate) + savContrib;
+      const grownTotal = grownPension + grownSavings;
+
+      if (grownTotal <= potDraw) {
+        pensionPot = 0;
+        savingsPot = 0;
+        if (isDrawing && depletedAge === null) {
+          depletedAge = age + 1;
+          depletedYear = year + 1;
+        }
+      } else if (grownTotal > 0 && potDraw > 0) {
+        const penShare = grownPension / grownTotal;
+        pensionPot = Math.max(0, grownPension - potDraw * penShare);
+        savingsPot = Math.max(0, grownSavings - potDraw * (1 - penShare));
+      } else {
+        pensionPot = Math.max(0, grownPension);
+        savingsPot = Math.max(0, grownSavings);
       }
     }
 
@@ -859,6 +879,8 @@ export function computeRetirementBridge(data, plannerOverrides = {}) {
     inflationPct: inflation * 100,
     effectiveRatePct: effectiveRate * 100,
     startingPot,
+    startingPensionPot,
+    startingSavingsPot,
     annualContribution,
     targetAnnualIncome,
     includeStatePension,

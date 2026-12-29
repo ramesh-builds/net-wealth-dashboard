@@ -262,11 +262,14 @@ class WealthServerTests(unittest.TestCase):
             calc_js = resp.read().decode("utf-8")
             self.assertIn("export function computeRetirementBridge", calc_js)
             self.assertIn("depletedAge", calc_js)
+            self.assertIn("pensionPot", calc_js)
+            self.assertIn("savingsPot", calc_js)
 
         with self._open(f"{self.base_url}/js/charts.js") as resp:
             self.assertEqual(resp.status, 200)
             charts_js = resp.read().decode("utf-8")
             self.assertIn("export function renderRetirementBridgeChart", charts_js)
+            self.assertNotIn("Dashed line (no State Pension)", charts_js)
 
         with self._open(f"{self.base_url}/js/ui.js") as resp:
             self.assertEqual(resp.status, 200)
@@ -274,6 +277,8 @@ class WealthServerTests(unittest.TestCase):
             self.assertIn("Retirement & Pension Bridge Planner", ui_js)
             self.assertIn("3. Pension Runs Out At", ui_js)
             self.assertIn("Include UK State Pension", ui_js)
+            self.assertIn("Savings (ISA/GIA)", ui_js)
+            self.assertIn("Advanced Assumptions", ui_js)
 
 
 class AccessibilityAndUiBaselineTests(unittest.TestCase):

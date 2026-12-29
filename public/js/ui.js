@@ -982,13 +982,27 @@ export function renderPlanner(container, state, actions) {
   });
 
   const effRateLabelEl = el('span', { class: 'muted num', style: { fontSize: '0.73rem' } });
+  const advancedSummaryMetaEl = el('span', { class: 'retirement-advanced-meta num' });
   const spSliderWrap = el('div', { class: 'stack-sm' });
+
+  const makePotBreakdown = (row) =>
+    el('div', { class: 'milestone-breakdown' }, [
+      el('div', { class: 'milestone-breakdown-row' }, [
+        el('span', { text: 'Pensions' }),
+        el('span', { class: 'num money-val', text: formatGBP(row.pensionPot) }),
+      ]),
+      el('div', { class: 'milestone-breakdown-row' }, [
+        el('span', { text: 'Savings (ISA/GIA)' }),
+        el('span', { class: 'num money-val', text: formatGBP(row.savingsPot) }),
+      ]),
+    ]);
 
   const refreshPlannerOutputs = () => {
     const m = computeRetirementBridge(state.data);
     const { main } = m;
 
     effRateLabelEl.textContent = `(${m.effectiveRatePct.toFixed(1)}% ${m.adjustForInflation ? 'real' : 'nominal'})`;
+    advancedSummaryMetaEl.textContent = `${m.nominalGrowthPct.toFixed(1)}% growth · ${m.inflationPct.toFixed(1)}% infl. · ${m.adjustForInflation ? "Today's" : 'Future'} ${currencySym}`;
 
     if (m.coastYears > 0) {
       coastNoteEl.hidden = false;
@@ -1014,22 +1028,28 @@ export function renderPlanner(container, state, actions) {
         ? `Lasts past ${m.chartEndAge} (${formatGBP(main.atChartEnd.pot)} left at ${m.chartEndAge})`
         : `Self-sustaining (${formatGBP(main.atChartEnd.pot)} at ${m.chartEndAge})`;
 
+    const showBreakdown = m.scope === 'investable';
+
     milestoneHost.replaceChildren(
       el('div', { class: 'mini-stat' }, [
         el('div', { class: 'eyebrow', text: `1. Pot at Age ${m.drawdownStartAge}` }),
         el('div', { class: 'mini-stat-value money-val text-warn', text: formatGBP(main.atDrawStart.pot) }),
-        el('div', { class: 'mini-stat-note', text: 'When private pension drawdown begins' }),
+        showBreakdown
+          ? el('div', { class: 'mini-stat-note' }, [makePotBreakdown(main.atDrawStart)])
+          : el('div', { class: 'mini-stat-note', text: 'When private pension drawdown begins' }),
       ]),
       el('div', { class: 'mini-stat' }, [
         el('div', { class: 'eyebrow', text: `2. Pot at Age ${m.statePensionAge}` }),
         el('div', { class: 'mini-stat-value money-val text-good', text: formatGBP(main.atStateAge.pot) }),
-        el('div', {
-          class: 'mini-stat-note money-val',
-          text:
-            m.bridgeYears > 0
-              ? `After ${plural(m.bridgeYears, 'year')} drawing ${formatGBP(m.targetAnnualIncome)}/yr`
-              : 'State Pension starts with drawdown',
-        }),
+        showBreakdown
+          ? el('div', { class: 'mini-stat-note' }, [makePotBreakdown(main.atStateAge)])
+          : el('div', {
+              class: 'mini-stat-note money-val',
+              text:
+                m.bridgeYears > 0
+                  ? `After ${plural(m.bridgeYears, 'year')} drawing ${formatGBP(m.targetAnnualIncome)}/yr`
+                  : 'State Pension starts with drawdown',
+            }),
       ]),
       el('div', { class: 'mini-stat' }, [
         el('div', { class: 'eyebrow', text: '3. Pension Runs Out At' }),
@@ -1080,10 +1100,12 @@ export function renderPlanner(container, state, actions) {
     const spPctPost = m.targetAnnualIncome > 0 ? (spInc / m.targetAnnualIncome) * 100 : 0;
     const bridgeEndAge = Math.max(m.drawdownStartAge, m.statePensionAge - 1);
 
+    const potSourceLabel = m.scope === 'investable' ? 'Personal Pot' : 'Personal Pension';
+
     incomeMixHost.replaceChildren(
       makeCardHeader(
         `Where Your ${formatGBP(m.targetAnnualIncome)}/yr Income Comes From`,
-        'How the annual draw on your personal pension changes once UK State Pension begins'
+        'How the annual draw on your personal pot changes once UK State Pension begins'
       ),
       el('div', { class: 'stack-md', style: { fontSize: '0.82rem' } }, [
         m.bridgeYears > 0
@@ -1095,7 +1117,7 @@ export function renderPlanner(container, state, actions) {
                 }),
                 el('span', { class: 'secondary num money-val' }, [
                   el('strong', { class: 'text-warn', text: `${formatGBP(m.targetAnnualIncome)}/yr` }),
-                  ' from Personal Pension (100%)',
+                  ` from ${potSourceLabel} (100%)`,
                 ]),
               ]),
               el('div', { class: 'income-mix-bar' }, [
@@ -1108,7 +1130,7 @@ export function renderPlanner(container, state, actions) {
             el('span', { style: { fontWeight: '600' }, text: `From Age ${m.statePensionAge} Onwards` }),
             el('span', { class: 'secondary num money-val' }, [
               el('strong', { class: 'text-warn', text: `${formatGBP(postPotDraw)}/yr` }),
-              ` Personal Pension (${Math.round(potPctPost)}%)`,
+              ` ${potSourceLabel} (${Math.round(potPctPost)}%)`,
               m.includeStatePension
                 ? el('span', {}, [
                     ' + ',
@@ -1296,8 +1318,40 @@ export function renderPlanner(container, state, actions) {
     })
   );
 
+  const advancedDetails = el('details', { class: 'retirement-advanced' }, [
+    el('summary', { class: 'retirement-advanced-summary' }, [
+      el('span', { class: 'retirement-advanced-title', text: 'Advanced Assumptions' }),
+      advancedSummaryMetaEl,
+    ]),
+    el('div', { class: 'retirement-advanced-body stack-md' }, [
+      el('div', { class: 'field' }, [el('span', { class: 'field-label', text: 'Purchasing Power' }), inflationBtns]),
+      makeControl({
+        label: 'Growth Rate',
+        key: 'growthRate',
+        fallback: 6.0,
+        min: 1,
+        max: 12,
+        step: 0.5,
+        suffix: '%',
+        helper: 'Default 6.0%: pragmatic diversified portfolio net of fees',
+      }),
+      makeControl({
+        label: 'Inflation Rate',
+        key: 'inflationRate',
+        fallback: 3.0,
+        min: 0,
+        max: 8,
+        step: 0.5,
+        suffix: '%',
+        extraLabelNode: effRateLabelEl,
+        helper: 'Default 3.0%: between BoE 2% target & 100-year UK average',
+      }),
+      spSliderWrap,
+    ]),
+  ]);
+
   const controlsPanel = el('div', { class: 'card stack-md' }, [
-    makeCardHeader('Retirement Timeline', 'Set your key ages and pension assumptions'),
+    makeCardHeader('Retirement Timeline', 'Set your key ages and annual contributions'),
     el('div', { class: 'retirement-age-grid' }, [
       makeAgeInput('Current Age', 'currentAge', 41, 18, 75),
       makeAgeInput('Stop Contributing', 'stopContributingAge', 55, 18, 75),
@@ -1306,7 +1360,6 @@ export function renderPlanner(container, state, actions) {
     ]),
     coastNoteEl,
     el('div', { class: 'field' }, [el('span', { class: 'field-label', text: 'Portfolio Scope' }), scopeBtns]),
-    el('div', { class: 'field' }, [el('span', { class: 'field-label', text: 'Purchasing Power' }), inflationBtns]),
     makeControl({
       label: 'Annual Pension Addition',
       key: 'annualPensionContribution',
@@ -1327,35 +1380,14 @@ export function renderPlanner(container, state, actions) {
       step: 2000,
       prefix: currencySym,
     }),
-    makeControl({
-      label: 'Pension Growth Rate',
-      key: 'growthRate',
-      fallback: 6.0,
-      min: 1,
-      max: 12,
-      step: 0.5,
-      suffix: '%',
-      helper: 'Default 6.0%: pragmatic diversified pension net of fees',
-    }),
-    makeControl({
-      label: 'Inflation Rate',
-      key: 'inflationRate',
-      fallback: 3.0,
-      min: 0,
-      max: 8,
-      step: 0.5,
-      suffix: '%',
-      extraLabelNode: effRateLabelEl,
-      helper: 'Default 3.0%: between BoE 2% target & 100-year UK average',
-    }),
     el('label', { class: 'flex-between', style: { fontSize: '0.84rem', fontWeight: '600', cursor: 'pointer' } }, [
       el('span', { text: 'Include UK State Pension' }),
       spToggle,
     ]),
-    spSliderWrap,
+    advancedDetails,
     el('p', {
       class: 'debt-disclaimer',
-      text: 'Illustrative projections only — not financial advice. Assumes constant returns and does not model income tax or market volatility.',
+      text: 'Illustrative projections only — not financial advice. Assumes constant returns, proportional drawdown across pensions and savings, and does not model income tax or market volatility.',
     }),
   ]);
 
