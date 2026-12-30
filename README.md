@@ -1,4 +1,4 @@
-# Net Wealth Dashboard — v1.1
+# Net Wealth Dashboard — v2.0
 
 A private, local-first personal finance, net worth, debt payoff, and retirement planning dashboard built for individuals and households — focused on long-term wealth rather than day-to-day expense tracking.
 
@@ -10,7 +10,7 @@ All data stays on your own computer in `data/wealth-data.json`. There is no buil
 
 ## Screenshots
 
-*Screenshots show Dark Mode using fictional placeholder data (**Vicky & Maya**). Light Mode is also available via the theme toggle in the header.*
+*Screenshots show Dark Mode using fictional placeholder data (**Vicky & Maya**). Light Mode is also available via the theme toggle in the sidebar footer.*
 
 ![Dashboard Overview (Dark Mode)](docs/screenshots/overview-dark.png)
 
@@ -30,7 +30,7 @@ All data stays on your own computer in `data/wealth-data.json`. There is no buil
 
 ---
 
-## What's Included in v1.1
+## What's Included in v2.0
 
 ### Overview
 - **Combined Net Worth summary:** Headline net worth with latest snapshot delta, alongside **Total Assets**, **Total Liabilities**, and **Investable Wealth** (excluding property equity).
@@ -65,14 +65,16 @@ All data stays on your own computer in `data/wealth-data.json`. There is no buil
 - Can be toggled on or off anytime under **Settings → Dashboard Modules** without deleting saved data.
 
 ### History
-- Record point-in-time wealth snapshots with optional check-in notes (`+ Snapshot` in the header).
+- Record point-in-time wealth snapshots with optional check-in notes (**Record snapshot** in the top bar).
 - Switch between **Total Net Worth** and **Category Breakdown** historical charts, review period-on-period changes, and inspect full per-snapshot breakdowns.
 
-### Privacy, Accessibility &amp; Customisation
-- **Light & Dark themes:** Switch seamlessly from the header toggle.
-- **Instant privacy blur:** Press **`P`** (when not typing in a field) or click **Hide** in the header to blur all monetary values on screen.
-- **Optional PIN lock:** Enable or update a local 4–8 digit PIN screen under **Settings**, and click **Lock** anytime.
-- **Keyboard & accessibility support:** WCAG 2.2 AA contrast and landmarks, skip-to-content link, and WAI-ARIA tab navigation (`ArrowLeft`, `ArrowRight`, `Home`, `End`).
+### Workspace Navigation, Privacy &amp; Accessibility
+- **Collapsible Left Sidebar workspace:** Clean `216px` vertical navigation rail (`Overview`, `Accounts`, `Properties`, `Debts`, `Retirement`, `History`) that collapses to a `64px` icon rail (persisted across reloads) and adapts automatically for narrow/mobile viewports.
+- **Calm top bar & transient save status:** Displays only the active view's high-frequency actions (**Hide £** and **Record snapshot**) alongside a transient auto-save status indicator that stays invisible while browsing and appears only while saving or if the local server is unreachable.
+- **Light & Dark themes:** Switch seamlessly from the sidebar footer toggle.
+- **Instant privacy blur:** Press **`P`** (when not typing in a field) or click **Hide** in the top bar to blur all monetary values on screen.
+- **Optional PIN lock:** Enable or update a local 4–8 digit PIN screen under **Settings**, and click the **Lock** icon in the sidebar footer anytime.
+- **Keyboard & accessibility support:** WCAG 2.2 AA contrast and landmarks, skip-to-content link, and WAI-ARIA tab navigation.
 
 ---
 
