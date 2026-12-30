@@ -219,12 +219,15 @@ class WealthServerTests(unittest.TestCase):
             ui_js = resp.read().decode("utf-8")
             self.assertIn("data?.settings?.debtsEnabled !== false", ui_js)
 
-    def test_styles_keep_desktop_header_single_row_and_custom_css_props_work(self):
+    def test_styles_keep_sidebar_workspace_and_custom_css_props_work(self):
         with self._open(f"{self.base_url}/css/styles.css") as resp:
             self.assertEqual(resp.status, 200)
             css = resp.read().decode("utf-8")
-            self.assertIn("flex-wrap: nowrap;", css)
-            self.assertIn("@media (max-width: 1220px)", css)
+            self.assertIn(".app-sidebar {", css)
+            self.assertIn("width: 216px;", css)
+            self.assertIn(".app-shell.sidebar-collapsed .app-sidebar", css)
+            self.assertIn("@media (max-width: 900px)", css)
+            self.assertIn('.save-pill[data-state="idle"]', css)
 
         with self._open(f"{self.base_url}/js/ui.js") as resp:
             self.assertEqual(resp.status, 200)
@@ -261,17 +264,21 @@ class WealthServerTests(unittest.TestCase):
             self.assertNotIn("Recommended:", ui_js)
             self.assertNotIn("Joint's", ui_js)
 
-    def test_top_navigation_uses_consistent_one_word_labels(self):
+    def test_sidebar_navigation_uses_consistent_one_word_labels_and_subtitle(self):
         with self._open(f"{self.base_url}/") as resp:
             self.assertEqual(resp.status, 200)
             html = resp.read().decode("utf-8")
+            self.assertIn('id="app-sidebar"', html)
+            self.assertIn('id="btn-sidebar-collapse"', html)
+            self.assertIn("Wealth &amp; Planning", html)
             for label in (">Overview<", ">Accounts<", ">Properties<", ">Debts<", ">Retirement<", ">History<"):
                 self.assertIn(label, html)
 
         with self._open(f"{self.base_url}/js/main.js") as resp:
             self.assertEqual(resp.status, 200)
             main_js = resp.read().decode("utf-8")
-            self.assertIn("setText('nav-tab-planner', 'Retirement');", main_js)
+            self.assertIn("setText('brand-subtitle', 'Wealth & Planning');", main_js)
+            self.assertIn("plannerLabel.textContent = 'Retirement';", main_js)
 
     def test_retirement_bridge_planner_defaults_and_ui(self):
         _, data = self._request_json("GET", "/api/data")

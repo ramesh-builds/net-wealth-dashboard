@@ -54,12 +54,23 @@ function showToast(message) {
   }, 3200);
 }
 
+let saveIdleTimer = null;
+
 function setSaveStatus(status, label) {
   const pill = document.getElementById('save-pill');
   const text = document.getElementById('save-pill-text');
   if (!pill || !text) return;
+  if (saveIdleTimer) {
+    clearTimeout(saveIdleTimer);
+    saveIdleTimer = null;
+  }
   pill.setAttribute('data-state', status);
   text.textContent = label;
+  if (status === 'saved') {
+    saveIdleTimer = setTimeout(() => {
+      pill.setAttribute('data-state', 'idle');
+    }, 2200);
+  }
 }
 
 function scheduleSave({ immediate = false, forceBackup = false } = {}) {
@@ -95,8 +106,8 @@ function applyTheme(theme) {
   }
   const btn = document.getElementById('btn-theme-toggle');
   if (btn) {
-    btn.textContent = normalized === 'dark' ? 'Light' : 'Dark';
     btn.setAttribute('aria-pressed', String(normalized === 'dark'));
+    btn.title = normalized === 'dark' ? 'Switch to Light theme' : 'Switch to Dark theme';
   }
 }
 
@@ -104,10 +115,13 @@ function applyPrivacyBlur(enabled) {
   state.privacyBlur = Boolean(enabled);
   document.body.classList.toggle('privacy-blur', state.privacyBlur);
   const btn = document.getElementById('btn-privacy-toggle');
+  const label = document.getElementById('privacy-toggle-label');
+  const sym = getCurrencySymbol();
   if (btn) {
-    const sym = getCurrencySymbol();
-    btn.textContent = state.privacyBlur ? `Show ${sym}` : `Hide ${sym}`;
     btn.setAttribute('aria-pressed', String(state.privacyBlur));
+  }
+  if (label) {
+    label.textContent = state.privacyBlur ? `Show ${sym}` : `Hide ${sym}`;
   }
 }
 
@@ -173,14 +187,11 @@ function syncBrandAndChrome() {
     state.activeView = 'overview';
   }
 
-  setText('brand-monogram', monogram);
   setText('lock-monogram', monogram);
   setText('brand-title', name);
-  setText(
-    'brand-subtitle',
-    retirementEnabled ? `Household Savings & ${targetYear} Retirement` : 'Household Net Wealth'
-  );
-  setText('nav-tab-planner', 'Retirement');
+  setText('brand-subtitle', 'Wealth & Planning');
+  const plannerLabel = document.querySelector('#nav-tab-planner .nav-label');
+  if (plannerLabel) plannerLabel.textContent = 'Retirement';
   setText('lock-subtitle', `Enter your PIN to view ${name}'s household wealth.`);
 
   populateOwnerSelect('acc-owner');
@@ -188,9 +199,9 @@ function syncBrandAndChrome() {
   populateOwnerSelect('debt-owner');
 
   const sym = getCurrencySymbol();
-  const privacyBtn = document.getElementById('btn-privacy-toggle');
-  if (privacyBtn) {
-    privacyBtn.textContent = state.privacyBlur ? `Show ${sym}` : `Hide ${sym}`;
+  const privacyLabel = document.getElementById('privacy-toggle-label');
+  if (privacyLabel) {
+    privacyLabel.textContent = state.privacyBlur ? `Show ${sym}` : `Hide ${sym}`;
   }
 }
 
@@ -232,6 +243,10 @@ function updateLockUI() {
 
 function switchView(viewName) {
   state.activeView = viewName;
+  const topTitle = document.getElementById('topbar-view-title');
+  if (topTitle) {
+    topTitle.textContent = viewName === 'overview' ? 'Overview' : '';
+  }
   document.querySelectorAll('.nav-tab').forEach((tab) => {
     const isActive = tab.dataset.view === viewName;
     tab.setAttribute('aria-selected', String(isActive));
@@ -1652,6 +1667,30 @@ function wireEvents() {
   // Header actions
   document.getElementById('btn-record-snapshot').addEventListener('click', () => actions.openSnapshotModal());
   document.getElementById('btn-settings').addEventListener('click', () => actions.openSettings());
+
+  const collapseBtn = document.getElementById('btn-sidebar-collapse');
+  const shellEl = document.getElementById('app-shell');
+  if (collapseBtn && shellEl) {
+    try {
+      if (localStorage.getItem('wealthSidebarCollapsed') === '1') {
+        shellEl.classList.add('sidebar-collapsed');
+        collapseBtn.setAttribute('aria-label', 'Expand sidebar');
+        collapseBtn.title = 'Expand sidebar';
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+    collapseBtn.addEventListener('click', () => {
+      const isCollapsed = shellEl.classList.toggle('sidebar-collapsed');
+      collapseBtn.setAttribute('aria-label', isCollapsed ? 'Expand sidebar' : 'Collapse sidebar');
+      collapseBtn.title = isCollapsed ? 'Expand sidebar' : 'Collapse sidebar';
+      try {
+        localStorage.setItem('wealthSidebarCollapsed', isCollapsed ? '1' : '0');
+      } catch {
+        // Ignore storage access errors
+      }
+    });
+  }
 
   document.getElementById('btn-privacy-toggle').addEventListener('click', () => {
     applyPrivacyBlur(!state.privacyBlur);

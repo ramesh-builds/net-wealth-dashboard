@@ -577,15 +577,9 @@ export function renderPortfolios(container, state, actions) {
         archivedToggle,
         el('button', {
           type: 'button',
-          class: 'btn btn-secondary btn-sm',
+          class: 'btn btn-primary btn-sm',
           text: '+ Add Account',
           onClick: () => actions.openAccountModal(null),
-        }),
-        el('button', {
-          type: 'button',
-          class: 'btn btn-primary btn-sm',
-          text: 'Save & Log Snapshot',
-          onClick: () => actions.openSnapshotModal(),
         }),
       ]),
     ])
@@ -1452,12 +1446,6 @@ export function renderHistory(container, state, actions) {
       ]),
       el('div', { class: 'toolbar-right' }, [
         modeToggle,
-        el('button', {
-          type: 'button',
-          class: 'btn btn-primary btn-sm',
-          text: '+ Record Snapshot',
-          onClick: () => actions.openSnapshotModal(),
-        }),
       ]),
     ])
   );
@@ -1518,7 +1506,7 @@ export function renderHistory(container, state, actions) {
     el('div', { class: 'card' }, [
       makeCardHeader('Recorded Snapshots', 'Full breakdown saved with each check-in'),
       desc.length === 0
-        ? el('p', { class: 'secondary', text: 'No snapshots saved yet. Click "+ Record Snapshot" above to capture your first milestone.' })
+        ? el('p', { class: 'secondary', text: 'No snapshots saved yet. Click "Record snapshot" in the top bar to capture your first milestone.' })
         : el('div', { class: 'table-wrap' }, [
             el('table', { class: 'data-table' }, [
               el('thead', {}, [
