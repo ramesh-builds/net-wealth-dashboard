@@ -280,6 +280,7 @@ class WealthServerTests(unittest.TestCase):
             self.assertEqual(resp.status, 200)
             main_js = resp.read().decode("utf-8")
             self.assertIn("setText('brand-monogram', monogram);", main_js)
+            self.assertIn("setText('brand-title', `${name} Personal Finance`);", main_js)
             self.assertIn("setText('brand-subtitle', 'Wealth & Planning');", main_js)
             self.assertIn("plannerLabel.textContent = 'Retirement';", main_js)
 
