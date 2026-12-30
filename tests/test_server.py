@@ -270,6 +270,8 @@ class WealthServerTests(unittest.TestCase):
             html = resp.read().decode("utf-8")
             self.assertIn('id="app-sidebar"', html)
             self.assertIn('id="btn-sidebar-collapse"', html)
+            self.assertIn('class="topbar-monogram"', html)
+            self.assertIn('class="topbar-household-name"', html)
             self.assertIn("Wealth &amp; Planning", html)
             for label in (">Overview<", ">Accounts<", ">Properties<", ">Debts<", ">Retirement<", ">History<"):
                 self.assertIn(label, html)
@@ -277,8 +279,14 @@ class WealthServerTests(unittest.TestCase):
         with self._open(f"{self.base_url}/js/main.js") as resp:
             self.assertEqual(resp.status, 200)
             main_js = resp.read().decode("utf-8")
+            self.assertIn("setText('brand-monogram', monogram);", main_js)
             self.assertIn("setText('brand-subtitle', 'Wealth & Planning');", main_js)
             self.assertIn("plannerLabel.textContent = 'Retirement';", main_js)
+
+        with self._open(f"{self.base_url}/js/ui.js") as resp:
+            self.assertEqual(resp.status, 200)
+            ui_js = resp.read().decode("utf-8")
+            self.assertIn("text: 'Wealth Overview'", ui_js)
 
     def test_retirement_bridge_planner_defaults_and_ui(self):
         _, data = self._request_json("GET", "/api/data")

@@ -187,6 +187,7 @@ function syncBrandAndChrome() {
     state.activeView = 'overview';
   }
 
+  setText('brand-monogram', monogram);
   setText('lock-monogram', monogram);
   setText('brand-title', name);
   setText('brand-subtitle', 'Wealth & Planning');
@@ -243,10 +244,6 @@ function updateLockUI() {
 
 function switchView(viewName) {
   state.activeView = viewName;
-  const topTitle = document.getElementById('topbar-view-title');
-  if (topTitle) {
-    topTitle.textContent = viewName === 'overview' ? 'Overview' : '';
-  }
   document.querySelectorAll('.nav-tab').forEach((tab) => {
     const isActive = tab.dataset.view === viewName;
     tab.setAttribute('aria-selected', String(isActive));
