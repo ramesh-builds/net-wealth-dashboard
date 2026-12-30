@@ -106,6 +106,21 @@ export function renderOverview(container, state, actions) {
   const projection = computeProjections(data);
   const snapshots = [...(data.snapshots || [])].sort((a, b) => a.date.localeCompare(b.date));
 
+  container.appendChild(
+    el('div', { class: 'toolbar' }, [
+      el('div', { class: 'toolbar-left' }, [
+        el('div', {}, [
+          el('h2', { class: 'serif-heading', style: { fontSize: '1.5rem' }, text: 'Wealth Overview' }),
+          el('p', {
+            class: 'secondary',
+            style: { fontSize: '0.84rem' },
+            text: 'Combined household net worth across accounts, properties, and debts.',
+          }),
+        ]),
+      ]),
+    ])
+  );
+
   // First-run welcome banner
   if (summary.netWorth === 0 && snapshots.length === 0) {
     container.appendChild(
