@@ -144,14 +144,17 @@ class WealthServerTests(unittest.TestCase):
         data["settings"]["setupComplete"] = True
         data["settings"]["retirementEnabled"] = False
         data["settings"]["propertiesEnabled"] = False
+        data["settings"]["debtsEnabled"] = False
         status, saved = self._request_json("PUT", "/api/data", data)
         self.assertEqual(status, 200)
         self.assertFalse(saved["settings"]["retirementEnabled"])
         self.assertFalse(saved["settings"]["propertiesEnabled"])
+        self.assertFalse(saved["settings"]["debtsEnabled"])
 
-        # Re-enable both modules later and add a property + custom planner target
+        # Re-enable all optional modules later and add property, debt & custom planner target
         saved["settings"]["retirementEnabled"] = True
         saved["settings"]["propertiesEnabled"] = True
+        saved["settings"]["debtsEnabled"] = True
         saved["planner"]["targetYear"] = 2045
         saved["properties"] = [
             {
@@ -165,24 +168,41 @@ class WealthServerTests(unittest.TestCase):
                 "archived": False,
             }
         ]
+        saved["debts"] = [
+            {
+                "id": "debt-1",
+                "name": "Everyday Credit Card",
+                "owner": "member_1",
+                "type": "credit_card",
+                "balance": 2500,
+                "apr": 21.9,
+                "archived": False,
+            }
+        ]
         status, updated = self._request_json("PUT", "/api/data", saved)
         self.assertEqual(status, 200)
         self.assertTrue(updated["settings"]["retirementEnabled"])
         self.assertTrue(updated["settings"]["propertiesEnabled"])
+        self.assertTrue(updated["settings"]["debtsEnabled"])
         self.assertEqual(len(updated["properties"]), 1)
+        self.assertEqual(len(updated["debts"]), 1)
 
-        # Hide modules again and verify saved property & planner data remain intact
+        # Hide modules again and verify saved property, debt & planner data remain intact
         updated["settings"]["retirementEnabled"] = False
         updated["settings"]["propertiesEnabled"] = False
+        updated["settings"]["debtsEnabled"] = False
         status, hidden = self._request_json("PUT", "/api/data", updated)
         self.assertEqual(status, 200)
 
         _, reloaded = self._request_json("GET", "/api/data")
         self.assertFalse(reloaded["settings"]["retirementEnabled"])
         self.assertFalse(reloaded["settings"]["propertiesEnabled"])
+        self.assertFalse(reloaded["settings"]["debtsEnabled"])
         self.assertEqual(reloaded["planner"]["targetYear"], 2045)
         self.assertEqual(len(reloaded["properties"]), 1)
         self.assertEqual(reloaded["properties"][0]["name"], "Primary Residence")
+        self.assertEqual(len(reloaded["debts"]), 1)
+        self.assertEqual(reloaded["debts"][0]["name"], "Everyday Credit Card")
 
     def test_settings_ui_exposes_dashboard_module_toggles(self):
         with self._open(f"{self.base_url}/js/main.js") as resp:
@@ -191,7 +211,13 @@ class WealthServerTests(unittest.TestCase):
             self.assertIn("Dashboard Modules", js)
             self.assertIn("applyModuleToggle('retirementEnabled'", js)
             self.assertIn("applyModuleToggle('propertiesEnabled'", js)
+            self.assertIn("applyModuleToggle('debtsEnabled'", js)
             self.assertIn("switchView(state.activeView)", js)
+
+        with self._open(f"{self.base_url}/js/ui.js") as resp:
+            self.assertEqual(resp.status, 200)
+            ui_js = resp.read().decode("utf-8")
+            self.assertIn("data?.settings?.debtsEnabled !== false", ui_js)
 
     def test_styles_keep_desktop_header_single_row_and_custom_css_props_work(self):
         with self._open(f"{self.base_url}/css/styles.css") as resp:

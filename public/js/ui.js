@@ -276,9 +276,12 @@ export function renderOverview(container, state, actions) {
     ]
   );
 
-  const stripCards = [...assetBucketCards, debtBucketCard];
+  const debtsEnabled = data?.settings?.debtsEnabled !== false;
+  const stripCards = debtsEnabled ? [...assetBucketCards, debtBucketCard] : [...assetBucketCards];
+  const stripGridClass =
+    stripCards.length > 5 ? 'grid-3' : stripCards.length === 4 ? 'grid-4' : 'grid-5';
   container.appendChild(
-    el('div', { class: stripCards.length > 5 ? 'grid-3' : 'grid-5' }, stripCards)
+    el('div', { class: stripGridClass }, stripCards)
   );
 
   // Analytics Row: Donut + Liquidity & Ownership
