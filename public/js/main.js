@@ -189,7 +189,7 @@ function syncBrandAndChrome() {
 
   setText('brand-monogram', monogram);
   setText('lock-monogram', monogram);
-  setText('brand-title', name);
+  setText('brand-title', `${name} Personal Finance`);
   setText('brand-subtitle', 'Wealth & Planning');
   const plannerLabel = document.querySelector('#nav-tab-planner .nav-label');
   if (plannerLabel) plannerLabel.textContent = 'Retirement';
