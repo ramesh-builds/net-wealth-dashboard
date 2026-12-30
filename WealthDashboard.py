@@ -60,6 +60,7 @@ def create_default_data() -> dict[str, Any]:
             "setupComplete": False,
             "retirementEnabled": True,
             "propertiesEnabled": True,
+            "debtsEnabled": True,
             "pinEnabled": False,
             "pinHash": "",
             "theme": "light",

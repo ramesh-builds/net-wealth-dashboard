@@ -1,4 +1,4 @@
-# Net Wealth Dashboard — v1.0
+# Net Wealth Dashboard — v1.1
 
 A private, local-first personal finance, net worth, debt payoff, and retirement planning dashboard built for individuals and households — focused on long-term wealth rather than day-to-day expense tracking.
 
@@ -23,14 +23,14 @@ All data stays on your own computer in `data/wealth-data.json`. There is no buil
 ### Properties &amp; Mortgages
 ![Properties &amp; Mortgages (Dark Mode)](docs/screenshots/properties-dark.png)
 
-### Debts &amp; Debt Strategy
+### Debts &amp; Debt Strategy *(Optional Module)*
 ![Other Debts &amp; Debt Strategy (Dark Mode)](docs/screenshots/debts-dark.png)
 
 </details>
 
 ---
 
-## What's Included in v1.0
+## What's Included in v1.1
 
 ### Overview
 - **Combined Net Worth summary:** Headline net worth with latest snapshot delta, alongside **Total Assets**, **Total Liabilities**, and **Investable Wealth** (excluding property equity).
@@ -46,7 +46,7 @@ All data stays on your own computer in `data/wealth-data.json`. There is no buil
 - Track estimated market values, remaining mortgage balances, interest rates, net equity, and weighted average Loan-to-Value (**LTV**) across one or more properties.
 - Inline value/mortgage updates and archiving, with the ability to hide the tab anytime under **Settings → Dashboard Modules** without deleting saved data.
 
-### Debts &amp; Debt Strategy
+### Debts &amp; Debt Strategy *(Optional Module)*
 - Track credit cards, personal loans, car finance, overdrafts, buy-now-pay-later plans, and other debts with APR %, credit limits, monthly payments, and 0% promotional end dates.
 - **Household Debt Split:** Stacked ownership bar showing each member's share of balances, monthly interest burn, and balance-weighted APR.
 - **Payoff Strategy Studio:** Deterministic month-by-month amortisation comparing three strategies live as you adjust extra monthly overpayments:
@@ -54,6 +54,7 @@ All data stays on your own computer in `data/wealth-data.json`. There is no buil
   - **Hybrid:** Smallest balance first for one quick win, then highest APR.
   - **Snowball:** Smallest balance first (earliest first payoff).
 - **Interactive analytics:** Switch between the multi-strategy **Paydown Curve** (with a minimums-only dashed baseline), **Interest Cost** comparison bars, and a **Side-by-Side** per-account table, while debt cards automatically order `#1–#N` with Month 1 payment allocations and projected debt-free dates.
+- Can be toggled on or off anytime under **Settings → Dashboard Modules** without deleting saved data.
 
 ### Retirement &amp; Pension Bridge Planner *(Optional Module)*
 - **Full-life timeline controls:** Set **Current Age**, **Stop Contributing**, **Start Drawing Pension** (e.g. UK age 57), and **State Pension Age** (e.g. 67), automatically highlighting any coasting years between stopping contributions and starting drawdown.
@@ -116,7 +117,7 @@ When `data/wealth-data.json` does not exist yet, the dashboard opens a guided 4-
 1. **Household:** Name your household, select your currency (`GBP`, `USD`, `EUR`, `INR`, `CAD`, or `AUD`), add members (solo, couple, or multi-member), optionally include a **Joint** bucket, and optionally enable a local PIN lock.
 2. **Retirement (Optional):** Enable or disable the Retirement Planner module and configure initial retirement assumptions.
 3. **Accounts:** Add your pensions, ISAs, general investments, or cash accounts (or leave balances at `0` to fill in later).
-4. **Properties (Optional):** Enable or disable the Properties & Mortgages module and add properties now or later.
+4. **Properties &amp; Debts (Optional):** Enable or disable the **Properties & Mortgages** and **Debts & Debt Strategy** modules, and add properties now or later.
 
 Want to explore first? Click **Try with Demo Data** in the top-right of the wizard to load a complete fictional household immediately.
 

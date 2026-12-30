@@ -155,15 +155,21 @@ function syncBrandAndChrome() {
   };
   const retirementEnabled = state.data.settings?.retirementEnabled !== false;
   const propertiesEnabled = state.data.settings?.propertiesEnabled !== false;
+  const debtsEnabled = state.data.settings?.debtsEnabled !== false;
   const plannerTab = document.getElementById('nav-tab-planner');
   const propertiesTab = document.querySelector('.nav-tab[data-view="properties"]');
+  const debtsTab = document.querySelector('.nav-tab[data-view="debts"]');
   if (plannerTab) plannerTab.hidden = !retirementEnabled;
   if (propertiesTab) propertiesTab.hidden = !propertiesEnabled;
+  if (debtsTab) debtsTab.hidden = !debtsEnabled;
 
   if (!retirementEnabled && state.activeView === 'planner') {
     state.activeView = 'overview';
   }
   if (!propertiesEnabled && state.activeView === 'properties') {
+    state.activeView = 'overview';
+  }
+  if (!debtsEnabled && state.activeView === 'debts') {
     state.activeView = 'overview';
   }
 
@@ -646,14 +652,19 @@ function renderSettingsContent(body, health, backups) {
   // 0. Dashboard Modules (enable/disable optional tabs after initial setup)
   const retirementEnabled = state.data.settings?.retirementEnabled !== false;
   const propertiesEnabled = state.data.settings?.propertiesEnabled !== false;
+  const debtsEnabled = state.data.settings?.debtsEnabled !== false;
 
   const retirementToggle = el('input', { type: 'checkbox', checked: retirementEnabled });
   const propertiesToggle = el('input', { type: 'checkbox', checked: propertiesEnabled });
+  const debtsToggle = el('input', { type: 'checkbox', checked: debtsEnabled });
 
   const applyModuleToggle = (key, enabled, label) => {
     state.data.settings = { ...(state.data.settings || {}), [key]: enabled };
     if (key === 'propertiesEnabled' && !Array.isArray(state.data.properties)) {
       state.data.properties = [];
+    }
+    if (key === 'debtsEnabled' && !Array.isArray(state.data.debts)) {
+      state.data.debts = [];
     }
     syncBrandAndChrome();
     switchView(state.activeView);
@@ -666,6 +677,9 @@ function renderSettingsContent(body, health, backups) {
   });
   propertiesToggle.addEventListener('change', () => {
     applyModuleToggle('propertiesEnabled', propertiesToggle.checked, 'Properties & Mortgages');
+  });
+  debtsToggle.addEventListener('change', () => {
+    applyModuleToggle('debtsEnabled', debtsToggle.checked, 'Debts & Debt Strategy');
   });
 
   body.appendChild(
@@ -682,6 +696,10 @@ function renderSettingsContent(body, health, backups) {
       el('label', { class: 'flex-row', style: { fontSize: '0.86rem', cursor: 'pointer' } }, [
         propertiesToggle,
         el('span', { text: 'Properties & Mortgages tab' }),
+      ]),
+      el('label', { class: 'flex-row', style: { fontSize: '0.86rem', cursor: 'pointer' } }, [
+        debtsToggle,
+        el('span', { text: 'Debts & Debt Strategy tab' }),
       ]),
     ])
   );
@@ -1000,6 +1018,7 @@ function wireEvents() {
     ],
     propertiesEnabled: true,
     properties: [],
+    debtsEnabled: true,
   };
 
   function getDraftOwners() {
@@ -1418,6 +1437,27 @@ function wireEvents() {
                 style: { fontSize: '0.86rem', fontStyle: 'italic' },
                 text: 'Properties module skipped — the Properties tab will stay hidden unless you enable it later.',
               }),
+          el('label', {
+            class: 'flex-row',
+            style: { gap: '0.5rem', fontSize: '0.9rem', cursor: 'pointer', fontWeight: '600', marginTop: '0.5rem' },
+          }, [
+            el('input', {
+              type: 'checkbox',
+              checked: setupDraft.debtsEnabled,
+              onChange: (e) => {
+                setupDraft.debtsEnabled = e.target.checked;
+                renderSetupStep();
+              },
+            }),
+            el('span', { text: 'Include Debts & Debt Strategy module (optional)' }),
+          ]),
+          !setupDraft.debtsEnabled
+            ? el('p', {
+                class: 'secondary',
+                style: { fontSize: '0.86rem', fontStyle: 'italic' },
+                text: 'Debts module skipped — the Debts tab will stay hidden unless you enable it later in Settings.',
+              })
+            : null,
         ])
       );
     }
@@ -1508,6 +1548,7 @@ function wireEvents() {
       setupComplete: true,
       retirementEnabled: setupDraft.retirementEnabled,
       propertiesEnabled: setupDraft.propertiesEnabled,
+      debtsEnabled: setupDraft.debtsEnabled,
       pinEnabled,
       pinHash: pinEnabled ? await sha256Hex(pinTrim) : '',
     };
